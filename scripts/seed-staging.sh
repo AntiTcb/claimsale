@@ -10,10 +10,12 @@ set -euo pipefail
 : "${STAGING_OWNER_EMAIL:?}" "${STAGING_OWNER_PASSWORD:?}"
 
 basic="$(printf '%s:%s' "$STAGING_OWNER_EMAIL" "$STAGING_OWNER_PASSWORD" | base64 | tr -d '\n')"
-# Headers go through stdin, so no secret is on the command line.
-printf 'Authorization: Basic %s\nCF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' \
+# Headers go through stdin, so no secret is on the command line. The JSON body matters:
+# SvelteKit treats a POST with no Content-Type (or a form type) from another origin as a
+# cross-site form submission and answers 403 before the endpoint runs.
+printf 'Content-Type: application/json\nAuthorization: Basic %s\nCF-Access-Client-Id: %s\nCF-Access-Client-Secret: %s\n' \
 	"$basic" "$ACCESS_CLIENT_ID" "$ACCESS_CLIENT_SECRET" |
 	curl --silent --show-error --fail-with-body --max-time 120 \
 		--retry 2 --retry-all-errors --retry-delay 10 \
-		-X POST -H @- "${STAGING_URL%/}/api/staging/seed"
+		-H @- --data '{}' "${STAGING_URL%/}/api/staging/seed"
 echo
