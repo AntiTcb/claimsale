@@ -62,7 +62,8 @@
 				// behind Access, so bots can't reach its sign-up meanwhile.
 				"TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
 			},
-			"secrets": { "required": ["BETTER_AUTH_SECRET"] },
+			// STAGING_OWNER_*: the owner's always-available sign-in (S44), from Infisical's staging env.
+			"secrets": { "required": ["BETTER_AUTH_SECRET", "STAGING_OWNER_EMAIL", "STAGING_OWNER_PASSWORD"] },
 			"services": [{ "binding": "ENGINE", "service": "claimsale-engine-staging" }],
 			"d1_databases": [
 				{

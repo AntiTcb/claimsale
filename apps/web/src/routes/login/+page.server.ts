@@ -1,8 +1,9 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { auth, discordConfigured } from "#lib/server/context.ts";
+import { auth, db, discordConfigured, stagingOwner } from "#lib/server/context.ts";
 import { forwardCookies } from "#lib/server/cookies.ts";
 import { authErrorMessage, field } from "#lib/server/forms.ts";
 import { safeRedirect } from "#lib/server/onboarding.ts";
+import { ensureStagingOwner } from "#lib/server/staging-owner.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = ({ locals, url }) => {
@@ -15,10 +16,14 @@ export const actions: Actions = {
 	password: async ({ request, cookies, url }) => {
 		const data = await request.formData();
 		const email = field(data, "email").trim();
+		const password = field(data, "password");
 		const next = safeRedirect(field(data, "next"));
 		try {
-			const result = await auth(url.origin).api.signInEmail({
-				body: { email, password: field(data, "password") },
+			const instance = auth(url.origin);
+			// Staging only: puts the owner's account back before signing in (S44).
+			await ensureStagingOwner(db(), stagingOwner(), { email, password }, (await instance.$context).password);
+			const result = await instance.api.signInEmail({
+				body: { email, password },
 				headers: request.headers,
 				returnHeaders: true,
 			});

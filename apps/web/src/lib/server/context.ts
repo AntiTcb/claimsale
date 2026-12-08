@@ -6,6 +6,7 @@ import type { ImageStore } from "./images.ts";
 import { invoiceCommands, type InvoiceCommands } from "./invoices.ts";
 import { makeMailer, type Mailer } from "./mailer.ts";
 import type { NotifyRpc } from "./notify-rpc.ts";
+import { stagingOwnerConfig, type StagingOwner } from "./staging-owner.ts";
 import { turnstileConfig, type TurnstileConfig } from "./turnstile.ts";
 
 /**
@@ -13,7 +14,12 @@ import { turnstileConfig, type TurnstileConfig } from "./turnstile.ts";
  * logic lives in auth.ts, mailer.ts and users.ts, which take these as arguments.
  */
 
-type OptionalSecret = "DISCORD_CLIENT_ID" | "DISCORD_CLIENT_SECRET" | "TURNSTILE_SECRET_KEY";
+type OptionalSecret =
+	| "DISCORD_CLIENT_ID"
+	| "DISCORD_CLIENT_SECRET"
+	| "TURNSTILE_SECRET_KEY"
+	| "STAGING_OWNER_EMAIL"
+	| "STAGING_OWNER_PASSWORD";
 
 /** Optional secrets, set in `.dev.vars` or as Worker secrets, absent by default. */
 function optional(name: OptionalSecret): string | undefined {
@@ -66,6 +72,11 @@ export function mailer(): Mailer {
 
 export function turnstile(): TurnstileConfig | undefined {
 	return turnstileConfig(env.TURNSTILE_SITE_KEY, optional("TURNSTILE_SECRET_KEY"));
+}
+
+/** The owner's always-available staging sign-in (TECH_STACK S44); undefined elsewhere. */
+export function stagingOwner(): StagingOwner | undefined {
+	return stagingOwnerConfig(env.APP_ENV, optional("STAGING_OWNER_EMAIL"), optional("STAGING_OWNER_PASSWORD"));
 }
 
 export function discordConfigured(): boolean {
