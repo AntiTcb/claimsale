@@ -8,7 +8,7 @@
 	 */
 	interface Props {
 		/** What's being confirmed; null closes the dialog. */
-		request: { kind: "claim" | "offer"; title: string; priceCents: number } | null;
+		request: { kind: "claim" | "offer"; title: string; priceCents: number; units?: number } | null;
 		onconfirm: (amountCents?: number) => void;
 		oncancel: () => void;
 	}
@@ -49,7 +49,7 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="entry-dialog-title"
-	class="m-auto max-w-sm rounded-lg p-0 backdrop:bg-black/40 dark:bg-zinc-900 dark:text-zinc-100"
+	class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg p-0 shadow-xl backdrop:bg-black/50 dark:bg-zinc-900 dark:text-zinc-100"
 	oncancel={(event) => {
 		event.preventDefault();
 		oncancel();
@@ -58,8 +58,19 @@
 	{#if request}
 		<form class="flex flex-col gap-3 p-5" onsubmit={submit}>
 			{#if request.kind === "claim"}
-				<h2 id="entry-dialog-title" class="text-lg font-semibold">Claim {request.title}?</h2>
-				<p>Claims are binding. Claim for {formatCents(request.priceCents)}?</p>
+				{#if (request.units ?? 1) > 1}
+					<h2 id="entry-dialog-title" class="text-lg font-semibold">
+						Claim all {request.units} of {request.title}?
+					</h2>
+					<p>
+						Claims are binding. Claim {request.units} for {formatCents(
+							request.priceCents * (request.units ?? 1),
+						)} ({formatCents(request.priceCents)} each)?
+					</p>
+				{:else}
+					<h2 id="entry-dialog-title" class="text-lg font-semibold">Claim {request.title}?</h2>
+					<p>Claims are binding. Claim for {formatCents(request.priceCents)}?</p>
+				{/if}
 			{:else}
 				<h2 id="entry-dialog-title" class="text-lg font-semibold">Make an offer on {request.title}</h2>
 				<p class="text-sm">
@@ -81,11 +92,19 @@
 				{#if error}<p id="entry-dialog-error" class="text-sm text-red-700 dark:text-red-400">{error}</p>{/if}
 			{/if}
 			<div class="flex justify-end gap-2">
-				<button type="button" class="rounded-md px-3 py-1.5" onclick={() => oncancel()}>Cancel</button>
+				<button
+					type="button"
+					class="rounded-md px-3 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+					onclick={() => oncancel()}>Cancel</button
+				>
 				<button
 					type="submit"
-					class="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-					>{request.kind === "claim" ? `Claim for ${formatCents(request.priceCents)}` : "Send offer"}</button
+					class="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+					>{request.kind === "offer"
+						? "Send offer"
+						: (request.units ?? 1) > 1
+							? `Claim ${request.units} for ${formatCents(request.priceCents * (request.units ?? 1))}`
+							: `Claim for ${formatCents(request.priceCents)}`}</button
 				>
 			</div>
 		</form>

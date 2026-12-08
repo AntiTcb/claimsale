@@ -33,6 +33,16 @@ describe("SiteFooter", () => {
 		}
 	});
 
+	it("switches the colour theme in place and remembers it", async () => {
+		await render(SiteFooter, { theme: "light", path: "/browse" });
+		await expect.element(page.getByRole("radio", { name: "Light" })).toBeChecked();
+		await page.getByText("Dark", { exact: true }).click();
+		expect(document.documentElement.dataset["theme"]).toBe("dark");
+		expect(document.cookie).toContain("theme=dark");
+		await page.getByText("System", { exact: true }).click();
+		expect(document.documentElement.dataset["theme"]).toBe("system");
+	});
+
 	it("is exposed as the page's contentinfo landmark", async () => {
 		await render(SiteFooter);
 		await expect.element(page.getByRole("contentinfo")).toBeInTheDocument();

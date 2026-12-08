@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveItem, runningTotal, type LiveViewer } from "./live.ts";
+import { claimableUnits, liveItem, runningTotal, type LiveViewer } from "./live.ts";
 import { makeEntry, makeItem, T0 } from "./testing.ts";
 
 const ann: LiveViewer = { kind: "buyer", id: "ann" };
@@ -24,6 +24,29 @@ const soldOut = makeItem({
 			createdAt: T0 + 4,
 		}),
 	],
+});
+
+describe("claimableUnits", () => {
+	it("[SM-4.1-claim-units] offers the free units, capped by what the buyer's limit leaves", () => {
+		const item = makeItem({
+			quantity: 5,
+			perBuyerLimit: 3,
+			entries: [makeEntry({ id: "e1", buyerId: "ann", status: "won", wonAt: T0 })],
+		});
+		expect(claimableUnits(liveItem(item, 1, "live", "blind", ann))).toBe(2);
+		expect(claimableUnits(liveItem(item, 1, "live", "blind", bob))).toBe(3);
+		expect(liveItem(item, 1, "live", "blind", bob).perBuyerLimit).toBe(3);
+	});
+
+	it("[SM-4.1-claim-units] offers nothing while the buyer has a pending entry or the item isn't available", () => {
+		const pending = makeItem({
+			quantity: 3,
+			perBuyerLimit: 3,
+			entries: [makeEntry({ id: "e1", buyerId: "ann" })],
+		});
+		expect(claimableUnits(liveItem(pending, 1, "live", "blind", ann))).toBe(0);
+		expect(claimableUnits(liveItem(soldOut, 1, "live", "blind", bob))).toBe(0);
+	});
 });
 
 describe("the live grid projection", () => {

@@ -4,7 +4,7 @@
 
 	let { data }: PageProps = $props();
 	const dates = useDates();
-	const when = (at: number | null) => (at === null ? "" : dates(at, "short"));
+	const when = (at: number | null) => (at === null ? "" : dates(at, "relative"));
 </script>
 
 <svelte:head>

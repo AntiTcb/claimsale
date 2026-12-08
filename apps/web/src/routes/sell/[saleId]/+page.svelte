@@ -139,7 +139,13 @@
 		{:else if sale.status === "live"}
 			<p class="mt-3" role="status">Live until {fmt(sale.closesAt)}.</p>
 		{:else}
-			<p class="mt-3">This sale is {sale.status}.</p>
+			<p class="mt-3">
+				{sale.status === "closed"
+					? "This sale has closed."
+					: sale.status === "archived"
+						? "This sale is archived."
+						: "This sale was deleted."}
+			</p>
 		{/if}
 
 		<TimestampPhoto

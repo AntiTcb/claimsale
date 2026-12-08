@@ -38,7 +38,7 @@ async function buyerOn(browser: Browser, salePath: string): Promise<Page> {
 	await page.goto(await linkFromEmail(page.request, who.email, "Confirm your email"));
 	// Claims need a verified email (D20).
 	await page.goto("/me/settings");
-	await expect(page.getByText("Verified.")).toBeVisible();
+	await expect(page.getByText("Verified", { exact: true })).toBeVisible();
 	await page.goto(salePath);
 	await expect(page.getByTestId("connection")).toHaveText("Live");
 	return page;

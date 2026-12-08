@@ -96,15 +96,19 @@ const samePosition = (a: MyEntry, b: MyEntry) =>
  */
 export function announcements(before: LiveItem | undefined, after: LiveItem, title: string): string[] {
 	const old = new Map((before?.mine ?? []).map((e) => [e.id, e]));
-	const out: string[] = [];
-	for (const entry of after.mine) {
+	const changed = after.mine.filter((entry) => {
 		const previous = old.get(entry.id);
-		if (previous && samePosition(previous, entry)) continue;
+		if (previous && samePosition(previous, entry)) return false;
 		// A buyer leaving the queue knows already; everything else is news.
-		if (entry.endedReason === "left_backup_queue" || entry.endedReason === "buyer_withdrew") continue;
-		out.push(sentence(entry, title));
+		return entry.endedReason !== "left_backup_queue" && entry.endedReason !== "buyer_withdrew";
+	});
+	// "Claim all" wins several units at once: one sentence, not one per unit.
+	const newWins = changed.filter((e) => !old.has(e.id) && e.position.kind === "won");
+	if (newWins.length > 1) {
+		const rest = changed.filter((e) => !newWins.includes(e));
+		return [`You claimed ${newWins.length} of ${title}.`, ...rest.map((e) => sentence(e, title))];
 	}
-	return out;
+	return changed.map((entry) => sentence(entry, title));
 }
 
 export function saleAnnouncement(before: LiveSale | null, after: LiveSale): string | undefined {
@@ -173,6 +177,28 @@ export function parseDollars(text: string): number | undefined {
 
 /** What a buyer can do with their own entry from the grid or the item page. */
 export type EntryAction = "withdraw_offer" | "leave_queue" | "accept_counter" | "decline_counter";
+
+/** The request on its way for one item, so its button can say so ("Claiming…"). */
+export type PendingRequest = "claim" | "claim_all" | "offer" | EntryAction;
+
+/** The busy text for a request's button. */
+export function pendingLabel(request: PendingRequest): string {
+	const labels: Record<PendingRequest, string> = {
+		claim: "Claiming…",
+		claim_all: "Claiming…",
+		offer: "Sending offer…",
+		withdraw_offer: "Withdrawing…",
+		leave_queue: "Leaving…",
+		accept_counter: "Accepting…",
+		decline_counter: "Declining…",
+	};
+	return labels[request];
+}
+
+/** How many units the buyer holds on this item. */
+export function unitsHeld(item: Pick<LiveItem, "mine"> | undefined): number {
+	return (item?.mine ?? []).filter((e) => e.status === "won" || e.status === "fulfilled").length;
+}
 
 /**
  * The actions the engine would accept for this entry now (the engine checks again):

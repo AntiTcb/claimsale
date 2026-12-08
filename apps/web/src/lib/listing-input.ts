@@ -130,6 +130,13 @@ export function validateSaleDetails(
 export const isVisibility = (value: string): value is SaleVisibility =>
 	value === "public" || value === "unlisted" || value === "private";
 
+/** "Public", "Unlisted (link only)", "Private": how a sale's visibility reads on seller pages. */
+export const VISIBILITY_LABELS: Readonly<Record<SaleVisibility, string>> = {
+	public: "Public",
+	unlisted: "Unlisted (link only)",
+	private: "Private",
+};
+
 export const PAYMENT_METHODS = [
 	{ id: "paypal_gs", name: "PayPal Goods & Services" },
 	{ id: "paypal_ff", name: "PayPal Friends & Family" },
@@ -296,6 +303,8 @@ export interface ItemInput {
 	readonly title: string;
 	readonly price: string;
 	readonly quantity: string;
+	/** Most units one buyer can claim (D12); blank means all of them. */
+	readonly perBuyerLimit?: string;
 	readonly gameId: string;
 	readonly kind: string;
 	readonly condition: string;
@@ -307,6 +316,8 @@ export interface ItemFields {
 	readonly title: string;
 	readonly priceCents: Cents;
 	readonly quantity: number;
+	/** Most units one buyer can hold (D12), 1..quantity; undefined leaves it as stored (1 for new items). */
+	readonly perBuyerLimit?: number;
 	readonly gameId: GameId;
 	readonly kind: ItemKind;
 	readonly condition: Condition | null;
@@ -325,6 +336,17 @@ export function parseQuantity(input: string): Validated<number> {
 	if (!/^\d{1,3}$/.test(text)) return invalid(`Enter a whole number from 1 to ${QUANTITY_MAX}`);
 	const n = Number(text);
 	return n >= 1 && n <= QUANTITY_MAX ? valid(n) : invalid(`Enter a whole number from 1 to ${QUANTITY_MAX}`);
+}
+
+/**
+ * The per-buyer limit (D12): blank means every unit, so one buyer can "claim all".
+ */
+export function parsePerBuyerLimit(input: string | undefined, quantity: number): Validated<number> {
+	const text = (input ?? "").trim();
+	if (text === "") return valid(quantity);
+	if (!/^\d{1,3}$/.test(text) || Number(text) < 1)
+		return invalid("Enter a whole number, or leave it blank for no limit");
+	return valid(Math.min(Number(text), quantity));
 }
 
 /**
@@ -370,6 +392,8 @@ export function validateItem(
 	if (!price.ok) errors.price = price.message;
 	const quantity = parseQuantity(input.quantity);
 	if (!quantity.ok) errors.quantity = quantity.message;
+	const perBuyerLimit = parsePerBuyerLimit(input.perBuyerLimit, quantity.ok ? quantity.value : 1);
+	if (!perBuyerLimit.ok) errors.perBuyerLimit = perBuyerLimit.message;
 	const kind = ITEM_KINDS.find((k) => k.id === input.kind);
 	if (!kind) errors.kind = "Choose a kind";
 	const game =
@@ -382,7 +406,16 @@ export function validateItem(
 	if (condition === undefined) errors.condition = "Choose a condition";
 	const attributes = game && kind ? validateAttributes(game.id, kind.id, input.attributes) : valid({});
 	if (!attributes.ok) errors.attributes = attributes.message;
-	if (!title.ok || !price.ok || !quantity.ok || !game || !kind || condition === undefined || !attributes.ok) {
+	if (
+		!title.ok ||
+		!price.ok ||
+		!quantity.ok ||
+		!perBuyerLimit.ok ||
+		!game ||
+		!kind ||
+		condition === undefined ||
+		!attributes.ok
+	) {
 		return { ok: false, errors };
 	}
 	return {
@@ -391,6 +424,7 @@ export function validateItem(
 			title: title.value,
 			priceCents: price.value,
 			quantity: quantity.value,
+			perBuyerLimit: perBuyerLimit.value,
 			gameId: game.id,
 			kind: kind.id,
 			condition: condition?.id ?? null,

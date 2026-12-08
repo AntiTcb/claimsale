@@ -192,7 +192,7 @@
 		<form
 			method="POST"
 			action="?/add"
-			class="mt-6 grid grid-cols-2 gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[2fr_1fr_5rem_1fr_1fr_1fr_auto] dark:border-zinc-800"
+			class="mt-6 grid grid-cols-2 gap-2 rounded-lg border border-zinc-200 p-3 md:grid-cols-[2fr_1fr_5rem_6rem_1fr_1fr_1fr_auto] dark:border-zinc-800"
 			aria-label="Add an item"
 			novalidate
 			use:enhance={() =>
@@ -271,6 +271,17 @@
 					placeholder="1"
 					class={input}
 					aria-invalid={addErrors["quantity"] ? "true" : undefined}
+				/>
+			</label>
+			<label class="flex min-w-0 flex-col gap-1 text-sm">
+				<span>Per buyer <span class="sr-only">(blank: no limit)</span></span>
+				<input
+					name="perBuyerLimit"
+					inputmode="numeric"
+					placeholder="No limit"
+					title="Most copies one buyer can claim. Blank lets one buyer claim them all."
+					class={input}
+					aria-invalid={addErrors["perBuyerLimit"] ? "true" : undefined}
 				/>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-sm">
@@ -357,7 +368,7 @@
 						<th scope="col" class="p-2">Order</th>
 						<th scope="col" class="p-2">Title</th>
 						<th scope="col" class="p-2">Price ($)</th>
-						<th scope="col" class="p-2">Qty</th>
+						<th scope="col" class="p-2">Qty <span class="font-normal">/ per buyer</span></th>
 						<th scope="col" class="p-2">Details</th>
 						<th scope="col" class="p-2">Photos</th>
 						<th scope="col" class="p-2"><span class="sr-only">Actions</span></th>
@@ -457,7 +468,20 @@
 									class="{input} w-16"
 									disabled={!data.canEdit}
 								/>
-								{#if item.locked}<p class="mt-1 text-xs">Locked: has claims</p>{/if}
+								<input
+									form={formId}
+									name="perBuyerLimit"
+									value={item.perBuyerLimit}
+									inputmode="numeric"
+									placeholder="No limit"
+									aria-label="Most one buyer can claim of {item.title} (blank: no limit)"
+									aria-invalid={errors["perBuyerLimit"] ? "true" : undefined}
+									class="{input} mt-1 w-20"
+									disabled={!data.canEdit}
+								/>
+								{#if item.locked}<p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+										Locked: has claims
+									</p>{/if}
 							</td>
 							<td class="p-2">
 								<div class="flex flex-col gap-1">

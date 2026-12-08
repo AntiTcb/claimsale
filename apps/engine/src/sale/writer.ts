@@ -38,6 +38,7 @@ import {
 	ok,
 	paymentNotReceived as corePaymentNotReceived,
 	place as placeEntry,
+	placeClaims,
 	planTracking,
 	publish as publishSale,
 	reject,
@@ -117,6 +118,8 @@ export interface ItemCommandResult {
 	/** The entry the command acted on, after the command. */
 	readonly entry: Entry | null;
 	readonly events: readonly ItemEvent[];
+	/** "Claim all": how many claims went in (SM-4.1-claim-units); absent for other commands. */
+	readonly placed?: number;
 }
 
 export interface SaleView {
@@ -229,6 +232,8 @@ export interface PlaceInput {
 	readonly buyerId: string;
 	readonly kind: EntryKind;
 	readonly amountCents?: Cents;
+	/** Claims only: claim this many units at once ("claim all"). */
+	readonly units?: number;
 }
 
 export interface SellerRescindInput {
@@ -465,28 +470,42 @@ export class SaleWriter {
 			// The seller isn't a buyer in their own sale; core rejects that too.
 			if (actor.kind === "buyer" && !permitted(actor, "place_entry")) return notAllowed();
 			const entryId = newId();
-			const result = placeEntry(
-				item,
-				itemContext(sale, sale.sale.status),
-				buyer,
-				{
-					entryId,
-					kind: input.kind,
-					...(input.amountCents === undefined ? {} : { amountCents: input.amountCents }),
-				},
-				now,
-			);
+			const context = itemContext(sale, sale.sale.status);
+			const units = input.kind === "claim" ? (input.units ?? 1) : 1;
+			const entryIds = [entryId, ...Array.from({ length: units - 1 }, () => newId())];
+			const result =
+				units > 1
+					? placeClaims(item, context, buyer, entryIds, now)
+					: placeEntry(
+							item,
+							context,
+							buyer,
+							{
+								entryId,
+								kind: input.kind,
+								...(input.amountCents === undefined ? {} : { amountCents: input.amountCents }),
+							},
+							now,
+						);
 			if (!result.ok) return result;
 			const applied = await this.#applyItem(session, work, input.itemId, result.value);
 			if (!applied.ok) return applied;
-			work.audit({
-				action: "entry_placed",
-				actorId: buyer.id,
-				itemId: input.itemId,
-				input: { entryId, kind: input.kind, amountCents: input.amountCents ?? null },
-				events: result.value.events,
-			});
-			return ok({ work, value: this.#itemResult(work, input.itemId, entryId, result.value.events) });
+			const placedIds = new Set(result.value.item.entries.map((e) => e.id));
+			const placed = entryIds.filter((id) => placedIds.has(id));
+			for (const id of placed) {
+				work.audit({
+					action: "entry_placed",
+					actorId: buyer.id,
+					itemId: input.itemId,
+					input: { entryId: id, kind: input.kind, amountCents: input.amountCents ?? null },
+					events:
+						placed.length === 1
+							? result.value.events
+							: result.value.events.filter((e) => "entryId" in e && e.entryId === id),
+				});
+			}
+			const value = this.#itemResult(work, input.itemId, entryId, result.value.events);
+			return ok({ work, value: units > 1 ? { ...value, placed: placed.length } : value });
 		});
 	}
 

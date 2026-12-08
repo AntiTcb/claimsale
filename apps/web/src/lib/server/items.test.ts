@@ -25,6 +25,7 @@ const card: ItemFields = {
 	title: "Blue-Eyes White Dragon LOB-001",
 	priceCents: 4000,
 	quantity: 1,
+	perBuyerLimit: 1,
 	gameId: "yugioh",
 	kind: "single",
 	condition: "LP",

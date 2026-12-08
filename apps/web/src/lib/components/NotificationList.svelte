@@ -16,7 +16,7 @@
 	let { notifications }: Props = $props();
 	const dates = useDates();
 
-	const when = (at: number) => dates(at, "short");
+	const when = (at: number) => dates(at, "relative");
 </script>
 
 {#if notifications.length === 0}
@@ -42,7 +42,9 @@
 								>
 								<span class="block text-sm text-zinc-600 dark:text-zinc-300">{item.body}</span>
 								<span class="block text-xs text-zinc-500 dark:text-zinc-400"
-									><time datetime={new Date(item.createdAt).toISOString()}>{when(item.createdAt)}</time></span
+									><time datetime={new Date(item.createdAt).toISOString()} title={dates(item.createdAt)}
+										>{when(item.createdAt)}</time
+									></span
 								>
 							</span>
 						</span>

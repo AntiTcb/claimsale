@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatCents, type ItemState, type LiveItem, type MyEntry } from "@claimsale/core";
 	import { describeItem } from "#lib/listing-input.ts";
-	import type { EntryAction } from "#lib/live/state.ts";
+	import type { EntryAction, PendingRequest } from "#lib/live/state.ts";
 	import EntryControls from "./EntryControls.svelte";
 
 	/**
@@ -28,11 +28,12 @@
 		 */
 		mode: "enter" | "soon" | "sign_in" | "none";
 		signInHref?: string;
-		/** A claim or offer on this item is on its way. */
-		busy?: boolean;
+		/** The claim, offer or action on this item that is on its way, if any. */
+		busy?: PendingRequest | null;
 		/** The server's clock, for a counter's expiry. */
 		now?: number;
 		onclaim?: () => void;
+		onclaimall?: (units: number) => void;
 		onoffer?: () => void;
 		onaction?: (action: EntryAction, entry: MyEntry) => void;
 	}
@@ -51,27 +52,32 @@
 		live,
 		mode,
 		signInHref = "/login",
-		busy = false,
+		busy = null,
 		now = Date.now(),
 		onclaim,
+		onclaimall,
 		onoffer,
 		onaction,
 	}: Props = $props();
 
-	const STATE_LABELS: Record<ItemState, string | null> = {
+	const STATE_CHIPS: Record<ItemState, { label: string; tone: string } | null> = {
 		available: null,
-		deciding: "Seller deciding",
-		sold_out: "Sold out",
-		withdrawn: "Withdrawn",
-		unsold: "Unsold",
+		deciding: {
+			label: "Seller deciding",
+			tone: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+		},
+		sold_out: { label: "Sold out", tone: "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" },
+		withdrawn: { label: "Withdrawn", tone: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" },
+		unsold: { label: "Unsold", tone: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" },
 	};
 
 	const shown = $derived(live?.state ?? state);
+	const chip = $derived(STATE_CHIPS[shown]);
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 </script>
 
 <article
-	class="flex flex-col overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800"
+	class="relative flex h-full flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white transition-shadow hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/40"
 	data-testid="live-item"
 	data-item-id={live?.id}
 >
@@ -91,6 +97,14 @@
 			</div>
 		{/if}
 	</a>
+	{#if chip}
+		<p
+			class="absolute left-2 top-2 rounded-full px-2.5 py-0.5 text-xs font-semibold shadow-sm {chip.tone}"
+			data-testid="item-state"
+		>
+			{chip.label}
+		</p>
+	{/if}
 	<div class="flex flex-1 flex-col gap-1 p-3">
 		<h3 class="font-medium leading-snug"><a {href} class="hover:underline">{title}</a></h3>
 		<p class="text-sm text-zinc-600 dark:text-zinc-400">{describeItem(gameId, kind, condition)}</p>
@@ -100,9 +114,6 @@
 					>{live ? `${live.freeUnits} of ${quantity} left` : `${quantity} available`}</span
 				>{/if}
 		</p>
-		{#if STATE_LABELS[shown]}
-			<p class="text-sm font-medium" data-testid="item-state">{STATE_LABELS[shown]}</p>
-		{/if}
 		{#if live && live.claimCount + live.offerCount > 0}
 			<p class="text-sm text-zinc-700 dark:text-zinc-300" data-testid="item-counts">
 				{plural(live.claimCount, "claim")} waiting · {plural(live.offerCount, "offer")}
@@ -125,6 +136,7 @@
 			{busy}
 			{now}
 			{onclaim}
+			{onclaimall}
 			{onoffer}
 			{onaction}
 		/>

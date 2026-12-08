@@ -22,7 +22,7 @@ test.describe("accounts", () => {
 		test.skip(!(await outboxAvailable(request)), "Captured email isn't readable here");
 		await page.goto(await linkFromEmail(request, who.email, "Confirm your email"));
 		await page.goto("/me/settings");
-		await expect(page.getByText("Verified.")).toBeVisible();
+		await expect(page.getByText("Verified", { exact: true })).toBeVisible();
 
 		await signOut(page);
 		await page.goto("/login");
@@ -99,7 +99,7 @@ test.describe("accounts", () => {
 		await page.getByRole("button", { name: "Continue" }).click();
 		await expect(page).toHaveURL(/\/me\/settings$/);
 		// Signing in through the emailed link proves the address.
-		await expect(page.getByText("Verified.")).toBeVisible();
+		await expect(page.getByText("Verified", { exact: true })).toBeVisible();
 	});
 
 	test("a password reset link sets a new password and the old one stops working", async ({

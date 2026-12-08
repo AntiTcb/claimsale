@@ -406,6 +406,40 @@ export function place(
 	});
 }
 
+/** Most units one "claim all" may ask for in one request. */
+export const MAX_CLAIM_UNITS = 50;
+
+/**
+ * Claims several units of one item at once ("claim all"): one claim per entry ID, in order,
+ * each by the rules of `place`. The first claim's answer stands (a "no" is returned as is);
+ * after it, claiming stops as soon as one isn't an instant win or is refused, so a buyer never
+ * ends up with more than one pending entry (SM-4.1-one-open-entry) or past their limit
+ * (SM-4.1-unit-limit). The result holds every claim that went in.
+ *
+ * @spec SM-4.1-claim-units — "claim all" places claims one at a time and stops at the first that doesn't win outright.
+ */
+export function placeClaims(
+	item: Item,
+	context: ItemContext,
+	buyer: Buyer,
+	entryIds: readonly string[],
+	now: Millis,
+): ItemResult {
+	const [first, ...rest] = entryIds;
+	if (first === undefined) return reject("invalid_amount", "Claim at least one unit");
+	const firstResult = place(item, context, buyer, { entryId: first, kind: "claim" }, now);
+	if (!firstResult.ok) return firstResult;
+	let current = firstResult.value;
+	for (const entryId of rest) {
+		if (current.item.entries.at(-1)?.status !== "won") break;
+		const next = place(current.item, context, buyer, { entryId, kind: "claim" }, now);
+		// Only outright wins join a "claim all": a backup or a waiting claim is left out.
+		if (!next.ok || next.value.item.entries.at(-1)?.status !== "won") break;
+		current = { item: next.value.item, events: [...current.events, ...next.value.events] };
+	}
+	return ok(current);
+}
+
 // ---------------------------------------------------------------------------
 // 4.2 Awarding
 

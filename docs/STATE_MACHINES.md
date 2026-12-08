@@ -132,6 +132,11 @@ place(item, buyer, kind, amount):
       notify the seller
 ```
 
+**Claim all (D12).** A buyer may ask for several units of an item at once, up to the
+free units and their per-buyer limit. The engine places the claims one by one in the same
+transaction: the first claim's answer stands (a "no" is returned as is), and after it,
+claiming stops at the first claim that wouldn't be an instant win.
+
 An offer on its own does **not** start a decision window. The seller can accept
 it at any time. The window exists only so a full-price claimant isn't left
 waiting indefinitely.
@@ -468,6 +473,7 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-4.1-min-offer` | A Pro seller's hidden minimum auto-declines lower offers | 4.1 |
 | `SM-4.1-one-open-entry` | One open or countered entry per buyer per item | 4.1 |
 | `SM-4.1-unit-limit` | The per-buyer unit limit is enforced | 4.1 |
+| `SM-4.1-claim-units` | "Claim all" places claims for several units in one request, one at a time by the rules above; after the first, it stops at the first claim that wouldn't win outright, so it never adds a backup, a waiting claim or a unit past the buyer's limit | 4.1, D12 |
 | `SM-4.1-buyer-requirements` | Blocked or unverified buyers are rejected; Pro buyers bypass the email and new-account requirements; the verified email isn't a seller setting (D68) | 4.1, D68 |
 | `SM-4.2-award` | The seller awards an open entry when a unit is free | 4.2 |
 | `SM-4.2-window-expiry` | Window expiry awards the earliest open claim(s), never an offer | 4.2 |

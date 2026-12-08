@@ -511,3 +511,61 @@ export function formatAttribute(value: AttributeValue | undefined): string {
 	if (typeof value === "boolean") return value ? "yes" : "no";
 	return String(value);
 }
+
+// ---------------------------------------------------------------------------
+// Display (buyer-facing pages)
+
+/** Shown elsewhere (the title, the condition line) or only for the seller's tools. */
+const NOT_DISPLAYED: ReadonlySet<string> = new Set(["name", "condition", "tcgplayer_product_id"]);
+
+/** Labels for keys a field list may not know (older items, an unknown game). */
+const FALLBACK_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+	language: LANGUAGE_LABELS,
+	finish: FINISH_LABELS,
+};
+
+/** "set_code" → "Set code"; "extended-art" → "Extended art"; "cardType" → "Card type". */
+export function humanize(raw: string): string {
+	const spaced = raw
+		.replaceAll(/([a-z0-9])([A-Z])/g, (_m, a: string, b: string) => `${a} ${b.toLowerCase()}`)
+		.replaceAll(/[_-]+/g, " ")
+		.trim();
+	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const isShown = (value: unknown): value is AttributeValue =>
+	typeof value === "string" ? value !== "" : typeof value === "number" || typeof value === "boolean";
+
+function displayValue(spec: FieldSpec | undefined, key: string, value: AttributeValue): string {
+	if (typeof value === "boolean") return value ? "Yes" : "No";
+	const shown = String(value);
+	if (spec?.type === "enum") return spec.labels?.[shown] ?? humanize(shown);
+	if (spec === undefined) return FALLBACK_LABELS[key]?.[shown] ?? shown;
+	return shown;
+}
+
+/**
+ * An item's attributes as a buyer reads them ("Language: English", "Edition: 1st Edition"):
+ * the field labels and display names of its kind and game, in the fields' order; keys
+ * shown elsewhere (name, condition) or meant for the seller (the TCGplayer ID) are left out.
+ */
+export function displayAttributes(
+	kind: string,
+	game: Game | null,
+	attributes: Readonly<Record<string, unknown>>,
+): { readonly key: string; readonly label: string; readonly value: string }[] {
+	let fields: readonly FieldSpec[] = [];
+	if ((ITEM_KINDS as readonly string[]).includes(kind) && (game !== null || kind === "accessory")) {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked just above
+		fields = attributeFields(kind as ItemKind, game);
+	}
+	const byKey = new Map(fields.map((spec) => [spec.key, spec]));
+	const known = fields.map((spec) => spec.key).filter((key) => key in attributes);
+	const rest = Object.keys(attributes).filter((key) => !byKey.has(key));
+	return [...known, ...rest].flatMap((key) => {
+		const value = attributes[key];
+		if (NOT_DISPLAYED.has(key) || !isShown(value)) return [];
+		const spec = byKey.get(key);
+		return [{ key, label: spec?.label ?? humanize(key), value: displayValue(spec, key, value) }];
+	});
+}

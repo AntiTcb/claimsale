@@ -15,6 +15,7 @@ import {
 	lapseOffersAfterClose,
 	loseBackups,
 	place,
+	placeClaims,
 	promote,
 	rankedOpenEntries,
 	releaseForTakeback,
@@ -206,6 +207,38 @@ describe("placing: guards", () => {
 		expect(item.entries.map((e) => e.status)).toEqual(["won", "won"]);
 		expect(expectRejected(place(item, ctx, makeBuyer("b1"), claim("c3"), T0))).toBe("unit_limit_reached");
 		expectOk(place(item, ctx, makeBuyer("b2"), claim("c3"), T0));
+	});
+
+	it("[SM-4.1-claim-units] claim all takes every free unit up to the buyer's limit, in one go", () => {
+		const item = makeItem({ quantity: 5, perBuyerLimit: 3 });
+		const next = expectOk(placeClaims(item, ctx, makeBuyer("b1"), ["c1", "c2", "c3", "c4"], T0));
+		expect(next.item.entries.map((e) => [e.id, e.status])).toEqual([
+			["c1", "won"],
+			["c2", "won"],
+			["c3", "won"],
+		]);
+		expect(freeUnits(next.item)).toBe(2);
+	});
+
+	it("[SM-4.1-claim-units] claim all never adds a backup once the free units are gone", () => {
+		const item = placeAll(makeItem({ quantity: 3, perBuyerLimit: 3 }), [["b2", claim("x")]]);
+		const next = expectOk(placeClaims(item, ctx, makeBuyer("b1"), ["c1", "c2", "c3"], T0));
+		expect(next.item.entries.filter((e) => e.buyerId === "b1").map((e) => e.status)).toEqual(["won", "won"]);
+	});
+
+	it("[SM-4.1-claim-units] claim all stops after a first claim that waits for the seller", () => {
+		const review = makeContext({ reviewEveryClaim: true });
+		const item = makeItem({ quantity: 3, perBuyerLimit: 3 });
+		const next = expectOk(placeClaims(item, review, makeBuyer("b1"), ["c1", "c2", "c3"], T0));
+		expect(next.item.entries.map((e) => e.status)).toEqual(["open"]);
+	});
+
+	it("[SM-4.1-claim-units] claim all returns the first claim's refusal as is", () => {
+		const item = placeAll(makeItem({ quantity: 3 }), [["b1", claim("c0")]]);
+		expect(expectRejected(placeClaims(item, ctx, makeBuyer("b1"), ["c1", "c2"], T0))).toBe(
+			"unit_limit_reached",
+		);
+		expect(expectRejected(placeClaims(item, ctx, makeBuyer("b1"), [], T0))).toBe("invalid_amount");
 	});
 
 	it("[SM-4.1-buyer-requirements] blocked, unverified and too-new buyers are rejected; Pro buyers skip verification and age", () => {

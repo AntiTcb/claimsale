@@ -202,6 +202,7 @@ describe("listing input", () => {
 				title: "Charizard",
 				priceCents: 25000,
 				quantity: 1,
+				perBuyerLimit: 1,
 				gameId: "pokemon",
 				kind: "graded",
 				condition: null,
@@ -233,6 +234,17 @@ describe("listing input", () => {
 		expect(validateAttributes("pokemon", "single", '{"nested": {"a": 1}}')).toMatchObject({ ok: false });
 		expect(validateAttributes("pokemon", "single", `{"a":"${"x".repeat(4000)}"}`)).toMatchObject({
 			ok: false,
+		});
+		expect(validateItem({ ...input, quantity: "4" })).toMatchObject({ value: { perBuyerLimit: 4 } });
+		expect(validateItem({ ...input, quantity: "4", perBuyerLimit: "2" })).toMatchObject({
+			value: { perBuyerLimit: 2 },
+		});
+		expect(validateItem({ ...input, quantity: "4", perBuyerLimit: "9" })).toMatchObject({
+			value: { perBuyerLimit: 4 },
+		});
+		expect(validateItem({ ...input, quantity: "4", perBuyerLimit: "0" })).toMatchObject({
+			ok: false,
+			errors: { perBuyerLimit: expect.any(String) },
 		});
 		expect(validateItem({ ...input, attributes: "{bad" })).toMatchObject({
 			ok: false,

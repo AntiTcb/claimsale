@@ -31,7 +31,8 @@
 				<li class="rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
 					<address class="not-italic">
 						<span class="font-medium">{address.name}</span>{#if address.isDefault}<span
-								class="ml-2 rounded-full bg-zinc-200 px-2 text-xs dark:bg-zinc-800">Default</span
+								class="ml-2 rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+								>Default</span
 							>{/if}<br />
 						{address.line1}{#if address.line2}, {address.line2}{/if}<br />
 						{address.city}, {address.region}

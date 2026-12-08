@@ -44,6 +44,7 @@ const live = (overrides: Partial<LiveItem> = {}): LiveItem => ({
 	quantity: 1,
 	freeUnits: 1,
 	unitsWon: 0,
+	perBuyerLimit: 1,
 	claimCount: 0,
 	offerCount: 0,
 	decisionDeadline: null,
@@ -110,8 +111,10 @@ describe("LiveItemCard", () => {
 		expect(onclaim).toHaveBeenCalledOnce();
 		expect(onoffer).toHaveBeenCalledOnce();
 
-		await screen.rerender({ ...card, mode: "enter", live: live(), busy: true });
+		await screen.rerender({ ...card, mode: "enter", live: live(), busy: "claim" });
 		await expect.element(page.getByRole("button", { name: "Claiming… Charizard" })).toBeDisabled();
+		await expect.element(page.getByRole("button", { name: "Make an offer on Charizard" })).toBeDisabled();
+		await expect.element(page.getByTestId("spinner")).toBeInTheDocument();
 		await screen.rerender({ ...card, mode: "soon", live: live() });
 		await expect.element(page.getByRole("button", { name: "Claims open soon for Charizard" })).toBeDisabled();
 		await screen.rerender({ ...card, mode: "sign_in", signInHref: "/login?next=/s/sale" });
@@ -158,6 +161,8 @@ describe("EntryDialog", () => {
 		expect(onconfirm).toHaveBeenCalledWith(3550);
 	});
 });
+
+const wonUnit = (id: string, rank: number) => mine({ id, position: { kind: "won", rank } });
 
 const snapshot = (overrides: Partial<LiveSnapshot> = {}): LiveSnapshot => ({
 	serverNow: Date.now(),
@@ -242,6 +247,60 @@ describe("LiveSaleGrid", () => {
 		await page.getByRole("button", { name: "Claim Mewtwo" }).click();
 		await expect.poll(() => fetchMock.mock.calls.length).toBe(1);
 		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("[SM-4.1-claim-units] claims every copy at once after confirming the total", async () => {
+		const many = { ...card, id: "i3", title: "Booster", quantity: 3, priceCents: 500 };
+		const fresh = live({ id: "i3", quantity: 3, freeUnits: 3, perBuyerLimit: 3 });
+		await render(LiveSaleGrid, props({ items: [many], live: snapshot({ items: [fresh] }) }));
+		const s = await socket();
+
+		await page.getByRole("button", { name: "Claim all 3 of Booster" }).click();
+		await expect.element(page.getByRole("dialog", { name: "Claim all 3 of Booster?" })).toBeVisible();
+		await page.getByRole("button", { name: "Claim 3 for $15.00" }).click();
+		await expect.poll(() => fetchMock.mock.calls.length).toBe(1);
+		const init = fetchMock.mock.calls[0]![1];
+		expect(typeof init?.body === "string" && JSON.parse(init.body)).toEqual({
+			itemId: "i3",
+			kind: "claim",
+			units: 3,
+		});
+
+		s.emit({
+			type: "items",
+			items: [
+				live({
+					id: "i3",
+					version: 3,
+					quantity: 3,
+					freeUnits: 0,
+					unitsWon: 3,
+					perBuyerLimit: 3,
+					state: "sold_out",
+					mine: [wonUnit("a", 1), wonUnit("b", 2), wonUnit("c", 3)],
+				}),
+			],
+		});
+		await expect
+			.element(page.getByTestId("live-announcement"))
+			.toHaveTextContent("You claimed 3 of Booster.");
+		await expect.element(page.getByTestId("my-position")).toHaveTextContent("You have 3");
+		// At the limit: nothing more to claim, not even as a backup.
+		await expect.element(page.getByRole("button", { name: /Claim/ })).not.toBeInTheDocument();
+	});
+
+	it("shows a spinner on the claim button while the claim is on its way", async () => {
+		const answer = Promise.withResolvers<Response>();
+		fetchMock.mockImplementation(() => answer.promise);
+		await render(LiveSaleGrid, props({ confirmClaims: false }));
+		await socket();
+		await page.getByRole("button", { name: "Claim Mewtwo" }).click();
+		await expect.element(page.getByRole("button", { name: "Claiming… Mewtwo" })).toBeDisabled();
+		await expect.element(page.getByTestId("spinner")).toBeInTheDocument();
+		// Other items stay claimable meanwhile.
+		await expect.element(page.getByRole("button", { name: "Claim Charizard" })).toBeEnabled();
+		answer.resolve(new Response(JSON.stringify({ entry: { status: "won" } }), { status: 201 }));
+		await expect.element(page.getByRole("button", { name: "Claim Mewtwo" })).toBeEnabled();
 	});
 
 	it("says what went wrong when the engine says no", async () => {
