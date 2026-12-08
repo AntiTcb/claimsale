@@ -30,6 +30,8 @@ jobs:
         # secrets.required (TECH_STACK S35). Never pass the whole secrets context.
         env:
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
+          STAGING_OWNER_PASSWORD: ${{ secrets.STAGING_OWNER_PASSWORD }}
         with:
           wrangler-env: staging
           version: ${{ github.sha }}
