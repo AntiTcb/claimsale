@@ -27,6 +27,11 @@ function optional(name: OptionalSecret): string | undefined {
 	return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }
 
+/** `local`, `test`, `preview`, `staging` or `production`. */
+export function appEnv(): string {
+	return env.APP_ENV;
+}
+
 export function db(): Db {
 	return createDb(env.DB);
 }
