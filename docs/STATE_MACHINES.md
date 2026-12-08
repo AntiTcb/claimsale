@@ -588,4 +588,5 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-9-buyer-cache` | The engine reads a buyer's standing (verified, account age, blocked, banned, Pro) from D1 at most every 30 s per sale, or again at once after a block, unblock, ban or Pro change; past 30 s an old copy that lets the buyer claim is served while one read runs in the background, one that refuses them never is | 9, D22 |
 | `SM-9-claim-access-cache` | The claim and entry-action endpoints check a public or unlisted sale against a copy at most 5 s old; private sales are read every time; the engine still refuses a sale that isn't live | 9, D5 |
 | `AUTH-session-cookie-cache` | A session and its user are cached in a signed cookie for at most 60 s; the user's own profile writes (onboarding, settings) drop it, so the next request reads D1 | TECH_STACK S40 |
+| `AUTH-staging-owner` | On staging data only (staging and its Worker Previews), a password sign-in with the configured owner address and password first restores that account (created if missing; verified, 18+, admin, not banned, that password); any other address or password changes nothing | TECH_STACK S44 |
 
