@@ -22,11 +22,12 @@ import {
 	requestAllowlistInvites,
 	sendDigest,
 	sendInvites,
+	sendWinsSummaries,
 	sweepNotifications,
 	type NotifyDeps,
 	type SaleEventsMessage,
 } from "../src/notifications/index.ts";
-import { addUser, claim, db, makeSale, uid, value } from "./sale-fixtures.ts";
+import { addUser, claim, db, engine, makeSale, uid, value } from "./sale-fixtures.ts";
 
 function fakeMailer(fail: (mail: OutgoingMail) => boolean = () => false) {
 	const sent: OutgoingMail[] = [];
@@ -113,7 +114,8 @@ async function addEntry(itemId: string, userId: string, kind: "claim" | "offer" 
 describe("sale events → notifications", () => {
 	it("[NOTIF-idempotent] a win notifies the buyer once and emails them, even when the batch is redelivered", async () => {
 		const { deps, run, mail } = setup();
-		const sale = await makeSale({ items: [{ title: "Blue-Eyes White Dragon" }] });
+		// After close a win is emailed on its own; a live sale's wins wait for the summary.
+		const sale = await makeSale({ status: "closed", items: [{ title: "Blue-Eyes White Dragon" }] });
 		const buyer = await addUser();
 		const entryId = await addEntry(sale.itemIds[0]!, buyer);
 		const body = events(sale.saleId, [
@@ -141,7 +143,7 @@ describe("sale events → notifications", () => {
 	it("[NOTIF-idempotent] a redelivered batch still sends an email an earlier attempt failed to send", async () => {
 		let failing = true;
 		const { deps, run, mail } = setup(fakeMailer(() => failing));
-		const sale = await makeSale();
+		const sale = await makeSale({ status: "closed" });
 		const buyer = await addUser();
 		const entryId = await addEntry(sale.itemIds[0]!, buyer);
 		const body = events(sale.saleId, [
@@ -265,6 +267,118 @@ describe("sale events → notifications", () => {
 		await run(sweepNotifications(deps));
 		expect(mail).toEqual([]);
 		expect((await notificationsOf(sale.sellerId)).map((r) => r.email_status)).toEqual(["skipped"]);
+	});
+});
+
+/** An entry_won event, as the SaleEngine commits it. */
+const winEvent = (itemId: string, entryId: string, buyerId: string, amountCents = 4000) => ({
+	type: "entry_won",
+	entryId,
+	buyerId,
+	amountCents,
+	via: "instant",
+	itemId,
+});
+
+describe("buyer wins summary", () => {
+	it("[NOTIF-buyer-wins-summary] wins in a live sale are held, then one email at close lists them all", async () => {
+		const { deps, run, mail } = setup();
+		const sale = await makeSale({ items: [{ title: "Blue-Eyes" }, { title: "Dark Magician" }] });
+		const [blueEyes, darkMagician] = sale.itemIds as [string, string];
+		const buyer = await addUser();
+		const other = await addUser();
+		const a = await addEntry(blueEyes, buyer);
+		const b = await addEntry(blueEyes, buyer);
+		const c = await addEntry(darkMagician, buyer);
+		const d = await addEntry(darkMagician, other);
+		await run(
+			handleSaleEvents(
+				deps,
+				"msg-w1",
+				events(sale.saleId, [
+					winEvent(blueEyes, a, buyer),
+					winEvent(blueEyes, b, buyer),
+					winEvent(darkMagician, d, other),
+				]),
+			),
+		);
+		await run(handleSaleEvents(deps, "msg-w2", events(sale.saleId, [winEvent(darkMagician, c, buyer)])));
+		expect((await notificationsOf(buyer)).map((r) => r.email_status)).toEqual(["held", "held", "held"]);
+		expect(mail).toEqual([]);
+
+		await db.prepare("UPDATE sales SET status = 'closed' WHERE id = ?1").bind(sale.saleId).run();
+		const close = events(sale.saleId, [{ type: "sale_closed" }]);
+		await run(handleSaleEvents(deps, "msg-close", close));
+		await run(handleSaleEvents(deps, "msg-close", close));
+		expect(mail.map((m) => [m.to, m.subject])).toEqual([
+			[await emailOf(buyer), "You won 3 items in “Test sale”"],
+			[await emailOf(other), "You won 1 item in “Test sale”"],
+		]);
+		expect(mail[0]!.text).toContain("2 × “Blue-Eyes”: $80.00 ($40.00 each)");
+		expect(mail[0]!.text).toContain("“Dark Magician”: $40.00");
+		expect(mail[0]!.text).toContain("$120.00 before shipping");
+		expect(mail[0]!.text).toContain(`https://claimsale.test/s/${sale.saleId}`);
+		expect((await notificationsOf(buyer)).map((r) => r.email_status)).toEqual(["sent", "sent", "sent"]);
+	});
+
+	it("[NOTIF-buyer-wins-summary] a buyer who no longer holds anything at close gets no email", async () => {
+		const { deps, run, mail } = setup();
+		const sale = await makeSale();
+		const buyer = await addUser();
+		const entryId = await addEntry(sale.itemIds[0]!, buyer);
+		await run(
+			handleSaleEvents(deps, "msg-r1", events(sale.saleId, [winEvent(sale.itemIds[0]!, entryId, buyer)])),
+		);
+		await db.prepare("UPDATE entries SET status = 'rescinded' WHERE id = ?1").bind(entryId).run();
+		await db.prepare("UPDATE sales SET status = 'closed' WHERE id = ?1").bind(sale.saleId).run();
+		await run(handleSaleEvents(deps, "msg-r2", events(sale.saleId, [{ type: "sale_closed" }])));
+		expect(mail).toEqual([]);
+		expect((await notificationsOf(buyer)).map((r) => r.email_status)).toEqual(["skipped"]);
+	});
+
+	it("[NOTIF-buyer-wins-summary] a failed summary is retried by the cron sweep, and a lost close message is swept too", async () => {
+		let failing = true;
+		const { deps, run, mail } = setup(fakeMailer(() => failing));
+		const sale = await makeSale();
+		const buyer = await addUser();
+		const entryId = await addEntry(sale.itemIds[0]!, buyer);
+		await run(
+			handleSaleEvents(deps, "msg-f1", events(sale.saleId, [winEvent(sale.itemIds[0]!, entryId, buyer)])),
+		);
+		// Still live: the sweep leaves held wins alone.
+		await run(sweepNotifications(deps));
+		expect((await notificationsOf(buyer)).map((r) => r.email_status)).toEqual(["held"]);
+
+		await db.prepare("UPDATE sales SET status = 'closed' WHERE id = ?1").bind(sale.saleId).run();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		await run(sendWinsSummaries(deps, sale.saleId));
+		warn.mockRestore();
+		let [row] = await notificationsOf(buyer);
+		expect(row).toMatchObject({ email_status: "held", email_attempts: 1 });
+		await db.prepare("UPDATE notifications SET email_due_at = 0 WHERE id = ?1").bind(row!.id).run();
+		failing = false;
+		await run(sweepNotifications(deps));
+		[row] = await notificationsOf(buyer);
+		expect(row!.email_status).toBe("sent");
+		expect(mail.map((m) => m.subject)).toEqual(["You won 1 item in “Test sale”"]);
+	});
+
+	it("[NOTIF-buyer-wins-summary] a promotion after close is emailed on its own", async () => {
+		const { deps, run, mail } = setup();
+		const sale = await makeSale({ status: "closed", items: [{ title: "Blue-Eyes" }] });
+		const buyer = await addUser();
+		const entryId = await addEntry(sale.itemIds[0]!, buyer);
+		await run(
+			handleSaleEvents(
+				deps,
+				"msg-p1",
+				events(sale.saleId, [{ ...winEvent(sale.itemIds[0]!, entryId, buyer), via: "promotion" }]),
+			),
+		);
+		expect((await notificationsOf(buyer)).map((r) => [r.type, r.email_status])).toEqual([
+			["claim_promoted", "sent"],
+		]);
+		expect(mail).toHaveLength(1);
 	});
 });
 
@@ -602,23 +716,33 @@ describe("queue routing and the mailers", () => {
 		).toBeNull();
 	});
 
-	it("[NOTIF-idempotent] end to end: a claim through the SaleEngine lands an email in the capture outbox", async () => {
-		const sale = await makeSale({ items: [{ title: "End-to-end card", offers: "off" }] });
+	it("[NOTIF-buyer-wins-summary] end to end: claims through the SaleEngine land one summary in the capture outbox at close", async () => {
+		const sale = await makeSale({
+			items: [
+				{ title: "End-to-end card", offers: "off" },
+				{ title: "Second card", offers: "off" },
+			],
+		});
 		const buyer = await addUser();
 		value(await claim(sale, buyer));
+		value(await claim(sale, buyer, sale.itemIds[1]));
+		await vi.waitFor(
+			async () => expect((await notificationsOf(buyer)).map((r) => r.email_status)).toEqual(["held", "held"]),
+			{ timeout: 20_000, interval: 250 },
+		);
+		value(await engine.closeSale({ saleId: sale.saleId, sellerId: sale.sellerId }));
 		const address = await emailOf(buyer);
 		await vi.waitFor(
 			async () => {
-				const row = await db
+				const { results } = await db
 					.prepare("SELECT subject FROM email_outbox WHERE to_address = ?1")
 					.bind(address)
-					.first<{ subject: string }>();
-				expect(row?.subject).toBe("You won “End-to-end card”");
+					.all<{ subject: string }>();
+				expect(results.map((r) => r.subject)).toEqual(["You won 2 items in “Test sale”"]);
 			},
 			{ timeout: 20_000, interval: 250 },
 		);
-		expect((await notificationsOf(buyer)).map((r) => r.type)).toEqual(["claim_won"]);
-	}, 30_000);
+	}, 40_000);
 });
 
 describe("notifications migration (expand/contract)", () => {

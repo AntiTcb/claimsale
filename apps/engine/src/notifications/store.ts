@@ -350,6 +350,64 @@ export const dueDigestUsers = (db: D1Database, now: number, limit: number) =>
 		return results.map((r) => r.user_id);
 	});
 
+/**
+ * Claims a closed sale's held wins (`held → sent`) for the buyers' summaries, so the consumer
+ * and the cron sweep never both send one. A failed send puts them back (markFailed).
+ */
+export const claimHeldWins = (db: D1Database, saleId: string, now: number) =>
+	d1("claim held wins", async () => {
+		const { results } = await db
+			.prepare(
+				`UPDATE notifications SET email_status = 'sent', emailed_at = ?2
+				WHERE email_status = 'held' AND json_extract(payload, '$.saleId') = ?1
+				AND (email_due_at IS NULL OR email_due_at <= ?2)
+				${CLAIM_COLUMNS}`,
+			)
+			.bind(saleId, now)
+			.all<ClaimedRow>();
+		return claimed(results);
+	});
+
+/** Closed sales with held wins still to summarize (a lost queue message, or a failed send). */
+export const salesWithHeldWins = (db: D1Database, now: number, limit: number) =>
+	d1("sales with held wins", async () => {
+		const { results } = await db
+			.prepare(
+				`SELECT DISTINCT s.id FROM notifications n JOIN sales s ON s.id = json_extract(n.payload, '$.saleId')
+				WHERE n.email_status = 'held' AND (n.email_due_at IS NULL OR n.email_due_at <= ?1)
+				AND s.status IN ('closed', 'archived') LIMIT ?2`,
+			)
+			.bind(now, limit)
+			.all<{ id: string }>();
+		return results.map((r) => r.id);
+	});
+
+/** The sale's title and slug, and the units each of these buyers holds in it, oldest win first. */
+export const wonUnits = (db: D1Database, saleId: string, buyerIds: readonly string[]) =>
+	d1("won units", async () => {
+		const [sale, wins] = await Promise.all([
+			db
+				.prepare("SELECT title, slug FROM sales WHERE id = ?1")
+				.bind(saleId)
+				.first<{ title: string; slug: string }>(),
+			db
+				.prepare(
+					`SELECT e.user_id, i.title, e.amount_cents FROM entries e JOIN items i ON i.id = e.item_id
+					WHERE i.sale_id = ?1 AND e.status = 'won' AND e.user_id IN (SELECT value FROM json_each(?2))
+					ORDER BY e.won_at, e.id`,
+				)
+				.bind(saleId, ids(new Set(buyerIds)))
+				.all<{ user_id: string; title: string; amount_cents: number }>(),
+		]);
+		const byBuyer = new Map<string, Array<{ itemTitle: string; amountCents: number }>>();
+		for (const w of wins.results) {
+			const list = byBuyer.get(w.user_id) ?? [];
+			list.push({ itemTitle: w.title, amountCents: w.amount_cents });
+			byBuyer.set(w.user_id, list);
+		}
+		return { sale, byBuyer };
+	});
+
 export const markSkipped = (db: D1Database, notificationIds: readonly string[]) =>
 	d1("mark skipped", async () => {
 		if (notificationIds.length === 0) return;
@@ -371,7 +429,7 @@ export const MAX_EMAIL_ATTEMPTS = 5;
 export const markFailed = (
 	db: D1Database,
 	notificationIds: readonly string[],
-	retryStatus: "pending" | "batched",
+	retryStatus: "pending" | "batched" | "held",
 	retryAt: number,
 ) =>
 	d1("mark failed", async () => {

@@ -2,6 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MINUTE } from "./common.ts";
 import {
+	buyerWinsSummary,
 	categoryOf,
 	describeNotification,
 	describeStoredNotification,
@@ -258,13 +259,14 @@ describe("sale events → notifications", () => {
 
 	it("[SM-2-go-live-alarm] going live asks for the followers of a public sale", () => {
 		const live = map([{ type: "sale_live" }, { type: "followers_notified" }]).followUps;
-		expect(live).toEqual({ followers: "live", matchWantLists: true, sendInvites: false });
+		expect(live).toEqual({ followers: "live", matchWantLists: true, sendInvites: false, winsSummary: false });
 		const scheduled = map([{ type: "sale_scheduled", liveAt: 5 }, { type: "followers_notified" }]).followUps;
 		expect(scheduled.followers).toBe("scheduled");
 		expect(map([{ type: "sale_closed" }]).followUps).toEqual({
 			followers: null,
 			matchWantLists: false,
 			sendInvites: false,
+			winsSummary: true,
 		});
 	});
 
@@ -304,14 +306,24 @@ describe("sale events → notifications", () => {
 			["buyer-a", "invoice_shipped"],
 			["seller", "seller_buyer_paid"],
 		]);
-		expect(followUps).toEqual({ followers: null, matchWantLists: false, sendInvites: false });
+		expect(followUps).toEqual({
+			followers: null,
+			matchWantLists: false,
+			sendInvites: false,
+			winsSummary: false,
+		});
 	});
 
 	it("[TCG-want-list-notify] items changed after publishing are matched again while the sale is open", () => {
 		const changed = [{ type: "listings_changed" }];
 		for (const status of ["scheduled", "live"]) {
 			const { drafts, followUps } = map(changed, context({ sale: { ...sale, status } }));
-			expect(followUps).toEqual({ followers: null, matchWantLists: true, sendInvites: false });
+			expect(followUps).toEqual({
+				followers: null,
+				matchWantLists: true,
+				sendInvites: false,
+				winsSummary: false,
+			});
 			expect(drafts).toEqual([]);
 		}
 		for (const status of ["draft", "closed", "archived"]) {
@@ -329,6 +341,66 @@ describe("sale events → notifications", () => {
 		expect(
 			referencedIds([{ entryId: "e1", itemId: "i1" }, { entryId: "e1", invoiceId: "v1" }, "junk", null]),
 		).toEqual({ entryIds: ["e1"], itemIds: ["i1"], invoiceIds: ["v1"] });
+	});
+});
+
+/** An entry_won event, as the SaleEngine commits it. */
+const winEvent = (via: string, entryId = "e-claim") => ({
+	type: "entry_won",
+	entryId,
+	buyerId: "buyer-a",
+	amountCents: 4000,
+	via,
+	itemId: "item-1",
+});
+
+describe("buyer wins summary", () => {
+	it("[NOTIF-buyer-wins-summary] wins and promotions in a live sale are held for the summary", () => {
+		const { drafts } = map(
+			[winEvent("instant"), winEvent("promotion", "e-offer")],
+			context({ sale: { ...sale, status: "live" } }),
+		);
+		expect(drafts.map((d) => [d.type, d.holdForSummary])).toEqual([
+			["claim_won", true],
+			["claim_promoted", true],
+		]);
+	});
+
+	it("[NOTIF-buyer-wins-summary] a promotion after the sale closed is emailed on its own", () => {
+		const { drafts } = map([winEvent("promotion")], context({ sale: { ...sale, status: "closed" } }));
+		expect(drafts[0]?.holdForSummary).toBeUndefined();
+	});
+
+	it("[NOTIF-buyer-wins-summary] closing the sale asks for the summaries", () => {
+		const closing = context({ sale: { ...sale, status: "closed" } });
+		expect(map([{ type: "sale_closed" }], closing).followUps.winsSummary).toBe(true);
+		expect(map([winEvent("instant")], closing).followUps.winsSummary).toBe(false);
+	});
+
+	it("[NOTIF-buyer-wins-summary] one email lists every unit won, grouped by item, with the total", () => {
+		const summary = buyerWinsSummary({ title: "Weekend YGO", slug: "weekend-ygo" }, [
+			{ itemTitle: "Blue-Eyes", amountCents: 4000 },
+			{ itemTitle: "Dark Magician", amountCents: 1250 },
+			{ itemTitle: "Blue-Eyes", amountCents: 4000 },
+		]);
+		expect(summary).toEqual({
+			subject: "You won 3 items in “Weekend YGO”",
+			heading:
+				"“Weekend YGO” has closed. Here's everything you won, $92.50 before shipping. The seller sends your invoice next.",
+			lines: ["2 × “Blue-Eyes”: $80.00 ($40.00 each)", "“Dark Magician”: $12.50"],
+			path: "/s/weekend-ygo",
+		});
+		expect(buyerWinsSummary({ title: "T", slug: "t" }, [{ itemTitle: "A", amountCents: 100 }]).subject).toBe(
+			"You won 1 item in “T”",
+		);
+	});
+
+	it("[NOTIF-buyer-wins-summary] units of one item won at different prices show their sum only", () => {
+		const { lines } = buyerWinsSummary({ title: "T", slug: "t" }, [
+			{ itemTitle: "A", amountCents: 500 },
+			{ itemTitle: "A", amountCents: 400 },
+		]);
+		expect(lines).toEqual(["2 × “A”: $9.00"]);
 	});
 });
 
@@ -422,6 +494,12 @@ describe("email decisions", () => {
 			status: "skipped",
 			dueAt: null,
 		});
+	});
+
+	it("[NOTIF-buyer-wins-summary] a held win waits for the summary, unless email is off or unverified", () => {
+		expect(emailPlan("claim_won", on, 0, true)).toEqual({ status: "held", dueAt: null });
+		expect(emailPlan("claim_won", { ...on, emailOff: new Set(["purchases"]) }, 0, true).status).toBe("off");
+		expect(emailPlan("claim_won", { ...on, emailVerified: false }, 0, true).status).toBe("skipped");
 	});
 
 	it("[NOTIF-seller-batch] seller activity waits for the digest window", () => {

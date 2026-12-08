@@ -646,6 +646,9 @@ Details are in [`STATE_MACHINES.md` section 9](./STATE_MACHINES.md#9-write-path-
 - In-app: a bell icon backed by the `notifications` table.
 - Batch the seller's notifications ("12 new claims in the last 5 minutes")
   instead of sending one email per claim.
+- A buyer's wins in a live sale aren't emailed one by one: when the sale closes, each buyer
+  gets one email listing every unit they still hold, with the total (the bell still shows
+  each win as it happens). A promotion after close is emailed on its own.
 
 ## 6. Data model (first pass)
 

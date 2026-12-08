@@ -601,7 +601,7 @@ export const notifications = sqliteTable(
 		// WS-K (milestone 9): delivery state, added expand-only (nullable).
 		/** Makes a redelivered queue message a no-op (NOTIF-idempotent). */
 		dedupeKey: text("dedupe_key"),
-		/** `pending` | `batched` | `sent` | `off` | `skipped` | `failed` (core EmailStatus). */
+		/** `pending` | `batched` | `held` | `sent` | `off` | `skipped` | `failed` (core EmailStatus). */
 		emailStatus: text("email_status"),
 		/** When a `pending` email may go out (messages) or a `batched` digest is due. */
 		emailDueAt: millis("email_due_at"),
