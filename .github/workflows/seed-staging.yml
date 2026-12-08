@@ -1,0 +1,33 @@
+name: Seed staging
+
+# Keeps staging's seed sales up between deploys (TECH_STACK S45): a seed sale closes after
+# at most 13 days, and the seed replaces one with 2 days or less to go. The staging deploy
+# runs the same script after each deploy.
+on:
+  schedule:
+    - cron: "40 6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - name: Seed staging sales
+        run: scripts/seed-staging.sh
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+          ACCESS_CLIENT_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_CLIENT_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+          STAGING_OWNER_EMAIL: ${{ secrets.STAGING_OWNER_EMAIL }}
+          STAGING_OWNER_PASSWORD: ${{ secrets.STAGING_OWNER_PASSWORD }}

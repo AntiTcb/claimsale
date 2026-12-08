@@ -6,7 +6,7 @@ import { isOnboardingExempt, needsOnboarding } from "#lib/server/onboarding.ts";
 import { activeTraceIds, reportError } from "#lib/server/runtime.ts";
 
 /** Paths that never need the session: Better Auth's own routes and machine endpoints. */
-const SESSIONLESS = ["/api/auth/", "/api/health", "/api/debug/", "/api/test/", "/_app/"];
+const SESSIONLESS = ["/api/auth/", "/api/health", "/api/debug/", "/api/test/", "/api/staging/", "/_app/"];
 
 /**
  * Loads the session into `locals` and sends accounts that haven't finished
