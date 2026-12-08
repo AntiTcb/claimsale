@@ -11,14 +11,14 @@
  * - `notify_digest`     send a seller's digest (sent with a delay of SELLER_DIGEST_WINDOW)
  * - `allowlist_invites` email a private sale's invite list (deferred from WS-A)
  *
- * A buyer's wins in a live sale are held, and each buyer gets one summary email when the
- * sale closes (NOTIF-buyer-wins-summary).
+ * A buyer's wins are never emailed on their own: the invoice email lists them, once the
+ * seller sends it (NOTIF-buyer-wins-invoice).
  */
 import {
-	buyerWinsSummary,
 	describeNotification,
 	emailPlan,
 	followerNotifications,
+	invoiceEmailCopy,
 	MESSAGE_EMAIL_DELAY,
 	notificationsForSaleEvents,
 	referencedIds,
@@ -34,7 +34,6 @@ import { Mailer } from "../mailer.ts";
 import {
 	claimDigest,
 	claimDuePending,
-	claimHeldWins,
 	claimInvites,
 	claimPending,
 	dueDigestUsers,
@@ -43,6 +42,7 @@ import {
 	followerIds,
 	hasOtherBatched,
 	insertNotifications,
+	invoiceLinesFor,
 	loadInviteSale,
 	loadPostedMessage,
 	loadSaleContext,
@@ -50,10 +50,8 @@ import {
 	markSkipped,
 	recipients,
 	saleListings,
-	salesWithHeldWins,
 	unclaimInvite,
 	wantsForProducts,
-	wonUnits,
 	type ClaimedNotification,
 	type NewNotification,
 } from "./store.ts";
@@ -140,7 +138,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 		for (const draft of drafts) {
 			const recipient = people.get(draft.userId);
 			if (!recipient) continue;
-			const plan = emailPlan(draft.type, recipient, now, draft.holdForSummary);
+			const plan = emailPlan(draft.type, recipient, now, draft.holdForInvoice);
 			rows.push({
 				id: uuidv7(),
 				userId: draft.userId,
@@ -202,6 +200,41 @@ const deliverOrQueue = (deps: NotifyDeps, ids: readonly string[]) =>
 // ---------------------------------------------------------------------------
 // Sending email
 
+/**
+ * One notification's email. An invoice's email lists what the buyer won.
+ *
+ * @spec NOTIF-buyer-wins-invoice — the invoice email is the one email listing every win.
+ */
+function emailFor(
+	deps: NotifyDeps,
+	row: ClaimedNotification,
+	invoiceLines: ReadonlyMap<string, ReadonlyArray<{ description: string; amountCents: number }>>,
+) {
+	const copy = describeNotification(row.type, row.payload);
+	const lines =
+		row.type === "invoice_sent" && typeof row.payload["invoiceId"] === "string"
+			? invoiceLines.get(row.payload["invoiceId"])
+			: undefined;
+	if (lines && lines.length > 0) {
+		const invoice = invoiceEmailCopy(row.payload, lines);
+		return digestEmail({
+			subject: invoice.subject,
+			heading: invoice.heading,
+			lines: invoice.lines,
+			actionLabel: copy.action,
+			url: link(deps, copy.path),
+			preferencesUrl: link(deps, PREFERENCES_PATH),
+		});
+	}
+	return notificationEmail({
+		title: copy.title,
+		body: copy.body,
+		actionLabel: copy.action,
+		url: link(deps, copy.path),
+		preferencesUrl: link(deps, PREFERENCES_PATH),
+	});
+}
+
 /** Sends the claimed notifications' emails; one that was read in the meantime isn't sent. */
 const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 	Effect.gen(function* () {
@@ -214,6 +247,14 @@ const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 			deps.db,
 			unread.map((r) => r.userId),
 		);
+		const invoiceLines = yield* invoiceLinesFor(
+			deps.db,
+			unread.flatMap((r) =>
+				r.type === "invoice_sent" && typeof r.payload["invoiceId"] === "string"
+					? [r.payload["invoiceId"]]
+					: [],
+			),
+		);
 		const now = yield* Clock.currentTimeMillis;
 		let sent = 0;
 		const failed: string[] = [];
@@ -223,14 +264,7 @@ const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 				failed.push(row.id);
 				continue;
 			}
-			const copy = describeNotification(row.type, row.payload);
-			const mail = notificationEmail({
-				title: copy.title,
-				body: copy.body,
-				actionLabel: copy.action,
-				url: link(deps, copy.path),
-				preferencesUrl: link(deps, PREFERENCES_PATH),
-			});
+			const mail = emailFor(deps, row, invoiceLines);
 			const ok = yield* mailer.send({ to, ...mail }).pipe(
 				Effect.as(true),
 				Effect.catchTag("MailError", (error) =>
@@ -317,71 +351,6 @@ export const sendDigest = (deps: NotifyDeps, userId: string) =>
 		return true;
 	});
 
-/**
- * The sale closed: each buyer with held wins gets one email listing every unit they hold.
- * A buyer whose wins were all rescinded or taken back before close gets none.
- *
- * @spec NOTIF-buyer-wins-summary — one email listing everything won, instead of one per item.
- */
-export const sendWinsSummaries = (deps: NotifyDeps, saleId: string) =>
-	Effect.gen(function* () {
-		const now = yield* Clock.currentTimeMillis;
-		const rows = yield* claimHeldWins(deps.db, saleId, now);
-		if (rows.length === 0) return { sent: 0, failed: 0 };
-		const rowsBy = new Map<string, string[]>();
-		for (const row of rows) {
-			const list = rowsBy.get(row.userId) ?? [];
-			list.push(row.id);
-			rowsBy.set(row.userId, list);
-		}
-		const buyers = [...rowsBy.keys()];
-		const { sale, byBuyer } = yield* wonUnits(deps.db, saleId, buyers);
-		const addresses = yield* emailAddresses(deps.db, buyers);
-		const mailer = yield* Mailer;
-		let sent = 0;
-		const failed: string[] = [];
-		const nothing: string[] = [];
-		for (const [userId, rowIds] of rowsBy) {
-			const wins = byBuyer.get(userId) ?? [];
-			const to = addresses.get(userId);
-			if (!sale || wins.length === 0) {
-				nothing.push(...rowIds);
-				continue;
-			}
-			const summary = buyerWinsSummary(sale, wins);
-			const ok = to
-				? yield* mailer
-						.send({
-							to,
-							...digestEmail({
-								subject: summary.subject,
-								heading: summary.heading,
-								lines: summary.lines,
-								actionLabel: "View the sale",
-								url: link(deps, summary.path),
-								preferencesUrl: link(deps, PREFERENCES_PATH),
-							}),
-						})
-						.pipe(
-							Effect.as(true),
-							Effect.catchTag("MailError", (error) =>
-								Effect.logWarning("wins summary email failed; retried later", error.cause).pipe(
-									Effect.as(false),
-								),
-							),
-						)
-				: false;
-			if (ok) sent++;
-			else failed.push(...rowIds);
-		}
-		yield* markSkipped(deps.db, nothing);
-		yield* markFailed(deps.db, failed, "held", now + RETRY_DELAY);
-		yield* Effect.logInfo("wins summaries sent").pipe(
-			Effect.annotateLogs({ sale_id: saleId, sent, failed: failed.length, skipped: nothing.length }),
-		);
-		return { sent, failed: failed.length };
-	});
-
 // ---------------------------------------------------------------------------
 // Sale events
 
@@ -421,7 +390,6 @@ export const handleSaleEvents = (deps: NotifyDeps, messageId: string, body: Sale
 		const due = yield* writeNotifications(deps, all);
 		yield* deliverOrQueue(deps, due);
 		if (followUps.sendInvites) yield* requestInvites(deps.queue, context.sale.id);
-		if (followUps.winsSummary) yield* sendWinsSummaries(deps, context.sale.id);
 	}).pipe(Effect.annotateLogs({ sale_id: body.sale_id, events: body.events.length }));
 
 // ---------------------------------------------------------------------------
@@ -596,9 +564,6 @@ export const sweepNotifications = (deps: NotifyDeps) =>
 		const users = yield* dueDigestUsers(deps.db, now, SWEEP_LIMIT);
 		let digests = 0;
 		for (const userId of users) if (yield* sendDigest(deps, userId)) digests++;
-		let summaries = 0;
-		for (const saleId of yield* salesWithHeldWins(deps.db, now, SWEEP_LIMIT))
-			summaries += (yield* sendWinsSummaries(deps, saleId)).sent;
-		yield* Effect.logInfo("notification sweep").pipe(Effect.annotateLogs({ ...emails, digests, summaries }));
-		return { ...emails, digests, summaries };
+		yield* Effect.logInfo("notification sweep").pipe(Effect.annotateLogs({ ...emails, digests }));
+		return { ...emails, digests };
 	});

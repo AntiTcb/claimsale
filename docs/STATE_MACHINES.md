@@ -575,7 +575,7 @@ IDs stay in the table, marked ~~struck~~.
 | `NOTIF-idempotent` | A redelivered event batch creates no second notification or email (rows keyed by batch and event; follower and want-list keys by sale/phase and want/item) | PLAN 5 (Notifications), WS-K |
 | `NOTIF-preferences` | In-app notifications are always written; email goes only to a verified address and only for categories the user left on | PLAN 5 (Notifications), WS-K |
 | `NOTIF-seller-batch` | A seller's activity (claims, offers, decisions, payments, take-backs) is emailed as one digest per 5-minute window; activity already read isn't emailed | PLAN 5 (Notifications), WS-K |
-| `NOTIF-buyer-wins-summary` | A buyer's wins and promotions in a live sale are emailed once, at close, as one summary of every unit they still hold (none if they hold nothing); the bell is told at once. Promotions after close are emailed on their own | PLAN 5 (Notifications) |
+| `NOTIF-buyer-wins-invoice` | Wins and promotions are never emailed on their own (the bell is told at once); the buyer hears by email when the seller sends the invoice, whose email lists every line, grouped by item, with the total | PLAN 5 (Notifications), 6 |
 | `NOTIF-allowlist-invite` | Each address on a private sale's invite list gets one invite email: when the sale is published, or when added to a published sale; drafts invite nobody | D5, WS-A/WS-K |
 | `MSG-one-conversation` | One conversation per buyer per sale, between that buyer and the seller only; a seller can't open one on their own sale | PLAN 3 (Messaging), D18 |
 | `MSG-payment-warning` | A message that looks like an off-platform payment request (payment apps, handles, "friends and family") is shown with a warning | PLAN 3 (Messaging) |

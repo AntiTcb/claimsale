@@ -391,8 +391,8 @@ Waves 1–3 are merged (status in §1).
   The message form offers `spam` and `off_platform_payment`, now also report reasons.
 - Email: per-category preferences, verified addresses only, seller activity as a 5-minute digest,
   message emails only if unread after 10 minutes; the cron sweep sends what a lost message left.
-  A buyer's wins in a live sale are held (`email_status = 'held'`) and sent as one summary per
-  buyer when the sale closes (NOTIF-buyer-wins-summary).
+  A buyer's wins are never emailed on their own (`email_status = 'held'`): the invoice email,
+  sent when the seller finalizes, lists everything won (NOTIF-buyer-wins-invoice).
   Delivery state lives on `notifications` (migration `0011_notifications_messaging`).
 - Followers and want lists are told about **public** sales only, when scheduled and when live.
   Items added to an already-published sale aren't matched against want lists yet.
