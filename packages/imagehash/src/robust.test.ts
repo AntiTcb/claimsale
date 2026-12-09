@@ -141,6 +141,13 @@ describe("[IMG-hash-robust] unrelated images stay apart", () => {
 			{ numRuns: 40 },
 		);
 	});
+
+	it("[IMG-hash-robust] regression: cards 2147483628 and 1952816313 (120×160) are not auto-rejected", () => {
+		// The CI counterexample of the property above (fast-check seed -1865477934): the mat
+		// texture used to be identical in every card photo, which put these two at 6 / 4.
+		const d = distance(cardPhoto(2147483628, 120, 160), cardPhoto(1952816313, 120, 160));
+		expect(decidePhoto([d])).not.toBe("rejected");
+	});
 });
 
 async function fixture(name: string): Promise<RgbaImage> {
