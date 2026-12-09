@@ -16,9 +16,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Search</h1>
-	<form method="GET" role="search" class="mt-4 flex flex-wrap gap-2">
+	<form method="GET" role="search" class="mt-4 flex max-w-3xl flex-wrap gap-2">
 		<label class="sr-only" for="q">Search cards and sales</label>
 		<input id="q" name="q" type="search" value={data.q} maxlength="120" class="{input} min-w-0 flex-1" />
 		<label class="sr-only" for="game">Game</label>
@@ -69,7 +69,10 @@
 
 	{#if r.items.length > 0}
 		<h2 class="mt-8 text-lg font-semibold">Items</h2>
-		<ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="item-results">
+		<ul
+			class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+			data-testid="item-results"
+		>
 			{#each r.items as item (item.id)}
 				<li>
 					<ItemCard
@@ -91,7 +94,7 @@
 
 	{#if r.sales.length > 0}
 		<h2 class="mt-8 text-lg font-semibold">Sales</h2>
-		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 			{#each r.sales as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}

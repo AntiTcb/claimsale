@@ -26,7 +26,7 @@
 	]);
 </script>
 
-<div class="mx-auto max-w-5xl px-4 pt-8">
+<div class="page-wide pt-8">
 	<p class="text-sm"><a href="/sell" class="underline">Your sales</a></p>
 	<div class="mt-2 flex flex-wrap items-center gap-3">
 		<p class="text-xl font-semibold">{data.sale.title}</p>

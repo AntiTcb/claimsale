@@ -27,7 +27,7 @@
 	/>
 </svelte:head>
 
-<section class="mx-auto max-w-6xl px-4 py-8">
+<section class="page-wide py-8">
 	<p class="text-sm"><a href="/browse" class="underline">Browse</a></p>
 	<h1 class="mt-1 text-2xl font-bold tracking-tight">{data.game.name}</h1>
 	<div class="mt-4"><SearchBox game={data.game.slug} /></div>
@@ -115,7 +115,10 @@
 					No {data.game.name} listings match. Live and upcoming public sales show here.
 				</p>
 			{:else}
-				<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="game-items">
+				<ul
+					class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+					data-testid="game-items"
+				>
 					{#each data.items as item (item.id)}
 						<li>
 							<ItemCard

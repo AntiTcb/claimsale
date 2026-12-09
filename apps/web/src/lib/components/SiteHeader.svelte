@@ -10,12 +10,9 @@
 	let { user, unread = 0 }: Props = $props();
 </script>
 
-<header class="border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+<header class="page-wide border-b border-zinc-200 py-3 dark:border-zinc-800">
 	<!-- Wraps instead of overflowing: handles are up to 20 characters and phones start at 320px. -->
-	<nav
-		class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-2"
-		aria-label="Main"
-	>
+	<nav class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" aria-label="Main">
 		<a href="/" class="font-bold tracking-tight">ClaimSale</a>
 		{#if user}
 			<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">

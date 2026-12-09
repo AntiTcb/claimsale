@@ -13,7 +13,7 @@
 </script>
 
 <footer
-	class="border-t border-zinc-200 px-4 py-6 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
+	class="page-wide border-t border-zinc-200 py-6 text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400"
 >
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
 		<nav aria-label="Site" class="flex flex-wrap gap-x-4 gap-y-1">

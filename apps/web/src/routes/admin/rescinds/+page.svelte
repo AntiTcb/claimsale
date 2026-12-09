@@ -15,7 +15,7 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Rescind disputes</h1>
 	<p class="text-sm text-zinc-600 dark:text-zinc-400">
 		Until you resolve one, it counts for no one. Pick whose fault it was; a buyer-fault rescind you move to

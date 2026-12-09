@@ -46,7 +46,7 @@
 	<title>{sale.title} · Your sales · ClaimSale</title>
 </svelte:head>
 
-<section class="mx-auto grid max-w-5xl gap-10 px-4 py-8 md:grid-cols-2">
+<section class="page-wide grid gap-10 py-8 md:grid-cols-2">
 	<div>
 		<h1 class="text-lg font-semibold">Publishing</h1>
 		{#if message}

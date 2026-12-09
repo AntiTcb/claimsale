@@ -36,7 +36,7 @@
 	{/if}
 </svelte:head>
 
-<section class="mx-auto max-w-6xl px-4 py-8">
+<section class="page-wide py-8">
 	<header class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-3">
 			<h1 class="text-2xl font-bold tracking-tight">{header.title}</h1>

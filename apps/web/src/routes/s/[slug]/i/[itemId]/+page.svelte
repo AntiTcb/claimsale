@@ -23,7 +23,7 @@
 	{#if !data.header.indexable}<meta name="robots" content="noindex, nofollow" />{/if}
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<p class="text-sm">
 		<a
 			href="/s/{data.header.slug}"

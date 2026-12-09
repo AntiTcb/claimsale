@@ -15,7 +15,7 @@
 	<meta name="description" content="{p.name} ({p.setName}) in live and upcoming claim sales." />
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<p class="text-sm"><a href="/g/{p.gameId}" class="underline">{gameName(p.gameId)}</a></p>
 	<h1 class="mt-1 text-2xl font-bold tracking-tight">Who has {p.name}?</h1>
 	<p class="mt-1 text-zinc-600 dark:text-zinc-400">{details}</p>
@@ -27,7 +27,10 @@
 			{data.listings.length}
 			{data.listings.length === 1 ? "listing" : "listings"} in live and upcoming public sales, cheapest first.
 		</p>
-		<ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="who-has">
+		<ul
+			class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+			data-testid="who-has"
+		>
 			{#each data.listings as item (item.id)}
 				<li>
 					<ItemCard

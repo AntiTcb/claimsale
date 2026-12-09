@@ -1,6 +1,21 @@
 @import "tailwindcss";
 
 /*
+ * The site's wide pages (sales, search, browsing, seller and admin tools) use the whole window,
+ * with side padding that grows with it. Forms and reading pages keep their own readable column.
+ */
+@utility page-wide {
+	width: 100%;
+	padding-inline: --spacing(4);
+	@media (width >= 40rem) {
+		padding-inline: --spacing(6);
+	}
+	@media (width >= 80rem) {
+		padding-inline: --spacing(10);
+	}
+}
+
+/*
  * Dark mode follows the viewer's choice (data-theme on <html>, from the `theme` cookie):
  * "dark" and "light" pin it; "system" (or none) follows the operating system.
  */

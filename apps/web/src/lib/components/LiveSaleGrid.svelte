@@ -190,7 +190,7 @@
 	{#if shown.length === 0}
 		<p class="text-zinc-600 dark:text-zinc-400">No items match these filters.</p>
 	{/if}
-	<ul class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+	<ul class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
 		{#each shown as item (item.id)}
 			<li>
 				<LiveItemCard

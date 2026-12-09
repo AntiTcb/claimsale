@@ -176,7 +176,7 @@
 	<title>Items · {data.sale.title} · ClaimSale</title>
 </svelte:head>
 
-<section class="mx-auto max-w-6xl px-4 py-8">
+<section class="page-wide py-8">
 	{#if data.wizard}<WizardSteps current={3} saleId={data.sale.id} />{/if}
 	<div class="mt-4 flex flex-wrap items-baseline justify-between gap-4">
 		<h1 class="text-2xl font-bold tracking-tight">Items</h1>

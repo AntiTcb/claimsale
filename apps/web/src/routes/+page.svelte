@@ -15,7 +15,7 @@
 	/>
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-10">
+<section class="page-wide py-10">
 	<h1 class="text-3xl font-bold tracking-tight">ClaimSale</h1>
 	<p class="mt-3 max-w-2xl text-lg text-zinc-600 dark:text-zinc-300">
 		Claim sales for trading card games, without the comment-thread chaos. The first claim wins, backups move
@@ -54,7 +54,7 @@
 				None of them has a public sale live or scheduled. We'll tell you when one does.
 			</p>
 		{:else}
-			<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="followed-sales">
+			<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="followed-sales">
 				{#each data.followedSales as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 			</ul>
 		{/if}
@@ -64,7 +64,7 @@
 	{#if data.live.length === 0}
 		<p class="mt-2 text-zinc-600 dark:text-zinc-400">No public sales are live right now.</p>
 	{:else}
-		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 			{#each data.live as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}
@@ -73,7 +73,7 @@
 	{#if data.upcoming.length === 0}
 		<p class="mt-2 text-zinc-600 dark:text-zinc-400">No public sales are scheduled yet.</p>
 	{:else}
-		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 			{#each data.upcoming as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}
