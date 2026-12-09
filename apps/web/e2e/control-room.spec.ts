@@ -83,7 +83,7 @@ test.describe("seller control room", () => {
 		await expect(page.getByTestId("winner")).toContainText(`@${ash.who.handle}`);
 		await expect(queue).toHaveCount(1);
 
-		await page.getByText(`Rescind @${ash.who.handle}'s win`).click();
+		await page.getByText(`Rescind @${ash.who.handle}'s claim`).click();
 		await page.getByRole("combobox", { name: "Reason" }).selectOption("seller_listing_error");
 		await page
 			.getByRole("textbox", { name: "What happened (the buyer sees this)" })
