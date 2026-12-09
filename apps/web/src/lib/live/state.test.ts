@@ -106,7 +106,7 @@ describe("the buyer's position", () => {
 
 	it("announces the buyer's own changes only, once each [LIVE-position]", () => {
 		const won = item({ version: 2, mine: [entry({ status: "won", position: { kind: "won", rank: 1 } })] });
-		expect(announcements(item(), won, "Charizard")).toEqual(["You're #1 — Charizard is yours."]);
+		expect(announcements(item(), won, "Charizard")).toEqual(["You're #1 for Charizard."]);
 		expect(announcements(won, { ...won, version: 3, claimCount: 4 }, "Charizard")).toEqual([]);
 		const backup = item({ mine: [entry()] });
 		expect(announcements(undefined, backup, "Pikachu")).toEqual(["You're backup #2 for Pikachu."]);

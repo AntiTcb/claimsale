@@ -21,7 +21,7 @@
 
 {#if notifications.length === 0}
 	<p class="mt-6 text-zinc-600 dark:text-zinc-300">
-		Nothing yet. Wins, offers, invoices and messages show up here.
+		Nothing yet. Claims, offers, invoices and messages show up here.
 	</p>
 {:else}
 	<ul class="mt-6 flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800" aria-label="Notifications">

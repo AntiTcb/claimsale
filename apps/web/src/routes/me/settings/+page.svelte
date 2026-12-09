@@ -29,7 +29,7 @@
 
 	const RELATED = [
 		{ href: "/me/addresses", label: "Shipping addresses", note: "Where sellers ship your wins" },
-		{ href: "/me/notifications", label: "Notifications", note: "Wins, offers, invoices and messages" },
+		{ href: "/me/notifications", label: "Notifications", note: "Claims, offers, invoices and messages" },
 		{ href: "/me/want-list", label: "Want list", note: "Get told when a card you want is listed" },
 		{ href: "/me/invoices", label: "Invoices", note: "What you owe and what's on its way" },
 	] as const;
@@ -63,7 +63,7 @@
 		<section id="account" aria-labelledby="account-title" class="scroll-mt-6 {card}">
 			<h2 id="account-title" class="text-lg font-semibold">Account</h2>
 			<p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-				Only you see your email. We use it for sign-in, wins and invoices.
+				Only you see your email. We use it for sign-in and invoices.
 			</p>
 			<dl class="mt-4 flex flex-col gap-1">
 				<dt class="text-sm font-medium">Email</dt>

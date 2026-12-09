@@ -226,15 +226,13 @@ describe("LiveSaleGrid", () => {
 			type: "items",
 			items: [live({ id: "i1", version: 2, state: "sold_out", freeUnits: 0, unitsWon: 1, mine: [mine()] })],
 		});
-		await expect
-			.element(page.getByTestId("live-announcement"))
-			.toHaveTextContent("You're #1 — Charizard is yours.");
+		await expect.element(page.getByTestId("live-announcement")).toHaveTextContent("You're #1 for Charizard.");
 		await expect.element(page.getByRole("status").filter({ hasText: "You're #1" })).toBeInTheDocument();
 		await expect.element(page.getByTestId("my-position")).toHaveTextContent("You're #1");
 		// D53: the running total.
 		await expect
 			.element(page.getByTestId("running-total"))
-			.toHaveTextContent("Your total: $40.00 · 1 item won");
+			.toHaveTextContent("Your total: $40.00 · 1 item claimed");
 
 		// An older frame (a late snapshot) never wins.
 		s.emit({ type: "snapshot", ...snapshot() });

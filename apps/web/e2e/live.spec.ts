@@ -81,9 +81,9 @@ test.describe("the live grid", () => {
 		expect(positions.toSorted()).toEqual(["Backup #1", "You're #1"]);
 		const winner = positions[0] === "You're #1" ? ann : bob;
 		const backup = winner === ann ? bob : ann;
-		await expect(winner.getByTestId("live-announcement")).toHaveText(`You're #1 — ${ITEM} is yours.`);
+		await expect(winner.getByTestId("live-announcement")).toHaveText(`You're #1 for ${ITEM}.`);
 		await expect(backup.getByTestId("live-announcement")).toHaveText(`You're backup #1 for ${ITEM}.`);
-		await expect(winner.getByTestId("running-total")).toHaveText("Your total: $40.00 · 1 item won");
+		await expect(winner.getByTestId("running-total")).toHaveText("Your total: $40.00 · 1 item claimed");
 		await expect(backup.getByTestId("running-total")).toBeHidden();
 
 		// Both cards say sold out with one claim waiting behind the winner, and so does the

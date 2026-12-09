@@ -550,14 +550,14 @@ export function describeNotification(type: NotificationType, payload: Notificati
 	switch (type) {
 		case "claim_won":
 			return {
-				title: `You won ${item}`,
-				body: `${payload["kind"] === "offer" ? "Your offer" : "Your claim"} on ${item} in ${sale} won${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}. The seller sends an invoice after the sale closes.`,
+				title: `You claimed ${item}`,
+				body: `${payload["kind"] === "offer" ? "The seller accepted your offer on" : "You're first in line for"} ${item} in ${sale}${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}. It's yours once the seller finalizes the sale and sends invoices.`,
 				path: itemPath,
 				action: "View the item",
 			};
 		case "claim_promoted":
 			return {
-				title: `You were promoted: ${item} is yours`,
+				title: `You moved up: you hold ${item}`,
 				body: `A unit of ${item} in ${sale} passed to you from the backup queue${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}.`,
 				path: itemPath,
 				action: "View the item",

@@ -76,7 +76,7 @@ export function positionLabel(entry: MyEntry): string {
 /** The sentence a screen reader hears when the buyer's own entry changes. */
 function sentence(entry: MyEntry, title: string): string {
 	const p = entry.position;
-	if (p.kind === "won") return `You're #${p.rank} — ${title} is yours.`;
+	if (p.kind === "won") return `You're #${p.rank} for ${title}.`;
 	if (p.kind === "backup") return `You're backup #${p.rank} for ${title}.`;
 	if (p.kind === "waiting") return `The seller is deciding on ${title}. You're #${p.rank} in line.`;
 	if (p.kind === "countered") {

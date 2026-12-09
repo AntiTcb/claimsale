@@ -181,7 +181,7 @@
 			class="sticky top-2 z-10 rounded-md bg-green-50 p-3 font-medium text-green-950 shadow-sm ring-1 ring-green-200 dark:bg-green-950 dark:text-green-100 dark:ring-green-900"
 			data-testid="running-total"
 		>
-			Your total: {formatCents(total.cents)} · {total.count} item{total.count === 1 ? "" : "s"} won
+			Your total: {formatCents(total.cents)} · {total.count} item{total.count === 1 ? "" : "s"} claimed
 		</p>
 	{/if}
 

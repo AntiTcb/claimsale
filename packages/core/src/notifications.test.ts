@@ -557,11 +557,29 @@ describe("email decisions", () => {
 	it("an unknown stored type still renders", () => {
 		expect(describeNotification("from_the_future" as never, {}).path).toBe("/me/notifications");
 		expect(describeStoredNotification("from_the_future", "{}").title).toBe("ClaimSale update");
-		expect(describeStoredNotification("claim_won", '{"itemTitle":"Mew"}').title).toBe("You won “Mew”");
+		expect(describeStoredNotification("claim_won", '{"itemTitle":"Mew"}').title).toBe("You claimed “Mew”");
+	});
+
+	it("[NOTIF-buyer-wins-invoice] before invoices go out, the bell says claimed, not won", () => {
+		const claim = describeNotification("claim_won", { itemTitle: "Mew", saleTitle: "S", amountCents: 500 });
+		expect(claim.title).toBe("You claimed “Mew”");
+		expect(claim.body).toBe(
+			"You're first in line for “Mew” in “S” at $5.00. It's yours once the seller finalizes the sale and sends invoices.",
+		);
+		expect(describeNotification("claim_won", { kind: "offer", itemTitle: "Mew" }).body).toMatch(
+			/^The seller accepted your offer on “Mew”/,
+		);
+		expect(describeNotification("claim_promoted", { itemTitle: "Mew" }).title).toBe(
+			"You moved up: you hold “Mew”",
+		);
+		for (const type of ["claim_won", "claim_promoted"] as const) {
+			const copy = describeNotification(type, { itemTitle: "Mew", saleTitle: "S" });
+			expect(`${copy.title} ${copy.body}`).not.toMatch(/\bwon\b|is yours/);
+		}
 	});
 
 	it("copy degrades gracefully when payload fields are missing", () => {
-		expect(describeNotification("claim_won", {}).title).toBe("You won “an item”");
+		expect(describeNotification("claim_won", {}).title).toBe("You claimed “an item”");
 		expect(describeNotification("invoice_sent", { totalCents: null }).body).toMatch(
 			/^Your invoice is ready./,
 		);
