@@ -89,6 +89,11 @@ export function syntheticImage(seed: number, width: number, height: number): Rgb
  * A photo-like trading card on a playmat: textured mat, a slightly rotated card with a
  * border, an "art" window filled with a scene, and name/text bars. Same layout for
  * every seed, different art, which is the hard case for false positives.
+ *
+ * The mat texture's phase varies with the seed: two sellers' photos never share a
+ * pixel-aligned background. With one fixed phase, the mat alone made about 28 of the 64
+ * dHash bits identical in every card photo, and different cards were occasionally within
+ * the reject distance (e.g. seeds 2147483628 and 1952816313 at 120×160).
  */
 export function cardPhoto(seed: number, width = 480, height = 640): Rgba {
 	const r = rng(seed ^ 0x9e3779b9);
@@ -97,6 +102,7 @@ export function cardPhoto(seed: number, width = 480, height = 640): Rgba {
 	const frame = randomColour(r);
 	const data = blank(width, height);
 	const tilt = (r() - 0.5) * 0.08;
+	const matPhase = r() * Math.PI * 2;
 	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
 	const [cx, cy] = [width / 2, height / 2];
 	const [cw, ch] = [width * 0.72, height * 0.76];
@@ -105,7 +111,7 @@ export function cardPhoto(seed: number, width = 480, height = 640): Rgba {
 			// Card-local coordinates in 0..1 (rotated about the centre).
 			const lx = ((x - cx) * cos + (y - cy) * sin) / cw + 0.5;
 			const ly = (-(x - cx) * sin + (y - cy) * cos) / ch + 0.5;
-			const matTex = 10 * Math.sin(x / 7 + y / 11) + (r() - 0.5) * 16;
+			const matTex = 10 * Math.sin(x / 7 + y / 11 + matPhase) + (r() - 0.5) * 16;
 			let px: Colour = [mat[0] + matTex, mat[1] + matTex, mat[2] + matTex];
 			if (lx >= 0 && lx <= 1 && ly >= 0 && ly <= 1) {
 				px = frame;
