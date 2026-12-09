@@ -9,7 +9,7 @@
 	let { value = "", game = null }: Props = $props();
 </script>
 
-<form method="GET" action="/search" role="search" class="flex gap-2">
+<form method="GET" action="/search" role="search" class="flex max-w-2xl gap-2">
 	<label class="sr-only" for="site-search">Search cards and sales</label>
 	<input
 		id="site-search"

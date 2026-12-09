@@ -8,6 +8,7 @@
 	import { PAYMENT_METHODS } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
 	import { useDates } from "#lib/time-zone.svelte.ts";
+	import { formatHours } from "#lib/dates.ts";
 
 	let { data, form }: PageProps = $props();
 	const dates = useDates();
@@ -35,7 +36,7 @@
 	{/if}
 </svelte:head>
 
-<section class="mx-auto max-w-6xl px-4 py-8">
+<section class="page-wide py-8">
 	<header class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-3">
 			<h1 class="text-2xl font-bold tracking-tight">{header.title}</h1>
@@ -68,7 +69,9 @@
 			<div class="flex flex-wrap items-center gap-4">
 				{#if data.signedIn}
 					<form method="POST" action={data.following ? "?/unfollow" : "?/follow"} use:enhance>
-						<button type="submit" class="rounded-md border border-zinc-400 px-3 py-1 text-sm"
+						<button
+							type="submit"
+							class="rounded-md border border-zinc-300 px-3 py-1 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
 							>{data.following ? "Unfollow" : "Follow"}<span class="sr-only"
 								>{` ${header.sellerDisplayName}`}</span
 							></button
@@ -138,9 +141,19 @@
 				Preview. Claims open {fmt(data.body.liveAt)}.
 			</p>
 		{:else if header.status === "live" && data.body.closesAt}
-			<p class="mt-6" role="status">Live now. Closes {fmt(data.body.closesAt)}.</p>
+			<p
+				class="mt-6 rounded-md bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100"
+				role="status"
+			>
+				Live now. Closes {fmt(data.body.closesAt)}.
+			</p>
 		{:else if header.status === "closed"}
-			<p class="mt-6" role="status">This sale has closed.</p>
+			<p
+				class="mt-6 rounded-md bg-zinc-100 p-3 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+				role="status"
+			>
+				This sale has closed.
+			</p>
 		{/if}
 
 		{#if data.body.descriptionMd}
@@ -149,12 +162,12 @@
 
 		<details class="mt-4 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
 			<summary class="cursor-pointer font-medium">Terms</summary>
-			<dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-				<dt class="font-medium">Payment</dt>
+			<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+				<dt class="text-zinc-600 dark:text-zinc-400">Payment</dt>
 				<dd>{data.body.terms.paymentMethods.map(methodName).join(", ")}</dd>
-				<dt class="font-medium">Pay within</dt>
-				<dd>{data.body.terms.paymentDeadlineHours} hours of the invoice</dd>
-				<dt class="font-medium">Ships to</dt>
+				<dt class="text-zinc-600 dark:text-zinc-400">Pay within</dt>
+				<dd>{formatHours(data.body.terms.paymentDeadlineHours)} of the invoice</dd>
+				<dt class="text-zinc-600 dark:text-zinc-400">Ships to</dt>
 				<dd>{data.body.terms.shipsTo || "Ask the seller"}</dd>
 			</dl>
 			{#if data.body.terms.rulesMd}<p class="mt-2 text-sm whitespace-pre-line">

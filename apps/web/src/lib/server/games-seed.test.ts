@@ -15,6 +15,7 @@ const card: ItemFields = {
 	title: "Black Lotus",
 	priceCents: 4000,
 	quantity: 1,
+	perBuyerLimit: 1,
 	gameId: "mtg",
 	kind: "single",
 	condition: "LP",

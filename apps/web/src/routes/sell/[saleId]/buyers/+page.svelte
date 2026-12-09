@@ -18,7 +18,7 @@
 	<title>Buyers · {data.sale.title} · ClaimSale</title>
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Buyers</h1>
 	{#if form && "message" in form}<p role="alert" class="mt-2 text-red-700 dark:text-red-400">
 			{form.message}

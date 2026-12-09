@@ -11,7 +11,7 @@
 	<meta name="description" content="Live and upcoming public claim sales for trading card games." />
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Browse</h1>
 	<div class="mt-4"><SearchBox /></div>
 
@@ -32,7 +32,7 @@
 	{#if data.live.length === 0}
 		<p class="mt-2 text-zinc-600 dark:text-zinc-400">No public sales are live right now.</p>
 	{:else}
-		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 			{#each data.live as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}
@@ -41,7 +41,7 @@
 	{#if data.upcoming.length === 0}
 		<p class="mt-2 text-zinc-600 dark:text-zinc-400">No public sales are scheduled yet.</p>
 	{:else}
-		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 			{#each data.upcoming as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}

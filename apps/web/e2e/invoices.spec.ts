@@ -119,7 +119,7 @@ test.describe("invoices", () => {
 		// $25 is over the free seller's $20 threshold: only tracked shipping is offered.
 		await ash.page.goto("/me/invoices");
 		await ash.page.getByRole("link", { name: title }).click();
-		await expect(ash.page.getByRole("radio")).toHaveCount(1);
+		await expect(ash.page.getByRole("group", { name: "Shipping" }).getByRole("radio")).toHaveCount(1);
 		await expect(ash.page.getByRole("radio", { name: /USPS Ground Advantage/ })).toBeChecked();
 		await ash.page.waitForLoadState("networkidle");
 		await accessible(ash.page);

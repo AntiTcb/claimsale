@@ -132,6 +132,11 @@ place(item, buyer, kind, amount):
       notify the seller
 ```
 
+**Claim all (D12).** A buyer may ask for several units of an item at once, up to the
+free units and their per-buyer limit. The engine places the claims one by one in the same
+transaction: the first claim's answer stands (a "no" is returned as is), and after it,
+claiming stops at the first claim that wouldn't be an instant win.
+
 An offer on its own does **not** start a decision window. The seller can accept
 it at any time. The window exists only so a full-price claimant isn't left
 waiting indefinitely.
@@ -468,6 +473,7 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-4.1-min-offer` | A Pro seller's hidden minimum auto-declines lower offers | 4.1 |
 | `SM-4.1-one-open-entry` | One open or countered entry per buyer per item | 4.1 |
 | `SM-4.1-unit-limit` | The per-buyer unit limit is enforced | 4.1 |
+| `SM-4.1-claim-units` | "Claim all" places claims for several units in one request, one at a time by the rules above; after the first, it stops at the first claim that wouldn't win outright, so it never adds a backup, a waiting claim or a unit past the buyer's limit | 4.1, D12 |
 | `SM-4.1-buyer-requirements` | Blocked or unverified buyers are rejected; Pro buyers bypass the email and new-account requirements; the verified email isn't a seller setting (D68) | 4.1, D68 |
 | `SM-4.2-award` | The seller awards an open entry when a unit is free | 4.2 |
 | `SM-4.2-window-expiry` | Window expiry awards the earliest open claim(s), never an offer | 4.2 |
@@ -569,6 +575,7 @@ IDs stay in the table, marked ~~struck~~.
 | `NOTIF-idempotent` | A redelivered event batch creates no second notification or email (rows keyed by batch and event; follower and want-list keys by sale/phase and want/item) | PLAN 5 (Notifications), WS-K |
 | `NOTIF-preferences` | In-app notifications are always written; email goes only to a verified address and only for categories the user left on | PLAN 5 (Notifications), WS-K |
 | `NOTIF-seller-batch` | A seller's activity (claims, offers, decisions, payments, take-backs) is emailed as one digest per 5-minute window; activity already read isn't emailed | PLAN 5 (Notifications), WS-K |
+| `NOTIF-buyer-wins-invoice` | Wins and promotions are never emailed on their own (the bell is told at once); the buyer hears by email when the seller sends the invoice, whose email lists every line, grouped by item, with the total | PLAN 5 (Notifications), 6 |
 | `NOTIF-allowlist-invite` | Each address on a private sale's invite list gets one invite email: when the sale is published, or when added to a published sale; drafts invite nobody | D5, WS-A/WS-K |
 | `MSG-one-conversation` | One conversation per buyer per sale, between that buyer and the seller only; a seller can't open one on their own sale | PLAN 3 (Messaging), D18 |
 | `MSG-payment-warning` | A message that looks like an off-platform payment request (payment apps, handles, "friends and family") is shown with a warning | PLAN 3 (Messaging) |

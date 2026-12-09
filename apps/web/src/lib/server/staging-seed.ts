@@ -290,6 +290,8 @@ async function seedSlot(deps: SeedDeps, sellerId: string, slot: SeedSlot): Promi
 					title: card.name,
 					priceCents: card.priceCents,
 					quantity: card.quantity,
+					// Every copy is claimable by one buyer, so staging shows "claim all" (D12).
+					perBuyerLimit: card.quantity,
 					gameId: "yugioh",
 					kind: "single",
 					condition: card.condition,

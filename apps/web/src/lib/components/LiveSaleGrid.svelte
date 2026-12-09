@@ -6,7 +6,7 @@
 	import LiveItemCard from "./LiveItemCard.svelte";
 	import { entryActionRequest, placeEntryRequest, type RequestResult } from "#lib/live/entry-requests.ts";
 	import { LiveGrid } from "#lib/live/live-grid.svelte.ts";
-	import type { EntryAction } from "#lib/live/state.ts";
+	import type { EntryAction, PendingRequest } from "#lib/live/state.ts";
 	import { matchesFilter, NO_FILTER, type GridFilter, type GridItem } from "#lib/live/state.ts";
 
 	/**
@@ -86,9 +86,14 @@
 	let filter: GridFilter = $state(NO_FILTER);
 	const shown = $derived(items.filter((item) => matchesFilter(item, grid.items[item.id], filter)));
 
-	let busy: Record<string, boolean> = $state({});
-	let request: { kind: "claim" | "offer"; itemId: string; title: string; priceCents: number } | null =
-		$state(null);
+	let busy: Record<string, PendingRequest | null> = $state({});
+	let request: {
+		kind: "claim" | "offer";
+		itemId: string;
+		title: string;
+		priceCents: number;
+		units?: number;
+	} | null = $state(null);
 
 	function countdown(ms: number): string {
 		const s = Math.max(0, Math.floor(ms / 1000));
@@ -100,41 +105,59 @@
 		return `${m}m ${s % 60}s`;
 	}
 
-	/** @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off. */
-	function ask(kind: "claim" | "offer", item: GridItem) {
+	/**
+	 * @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off.
+	 * @spec SM-4.1-claim-units — "claim all" asks for that many units in one request.
+	 */
+	function ask(kind: "claim" | "offer", item: GridItem, units?: number) {
 		if (kind === "claim" && !confirmClaims) {
-			void place(item.id, "claim");
+			void place(item.id, "claim", undefined, units);
 			return;
 		}
-		request = { kind, itemId: item.id, title: item.title, priceCents: item.priceCents };
+		request = {
+			kind,
+			itemId: item.id,
+			title: item.title,
+			priceCents: item.priceCents,
+			...(units === undefined ? {} : { units }),
+		};
 	}
 
 	/** Runs one request for an item; the socket brings the result ("You're #1"), else a refetch. */
-	async function send(itemId: string, run: () => Promise<RequestResult>) {
-		busy = { ...busy, [itemId]: true };
+	async function send(itemId: string, what: PendingRequest, run: () => Promise<RequestResult>) {
+		busy = { ...busy, [itemId]: what };
 		try {
 			const result = await run();
 			if (!result.ok) grid.announce(result.message);
 			else if (grid.connection !== "live") await refresh();
 		} finally {
-			busy = { ...busy, [itemId]: false };
+			busy = { ...busy, [itemId]: null };
 		}
 	}
 
-	function place(itemId: string, kind: "claim" | "offer", amountCents?: number) {
-		return send(itemId, () => placeEntryRequest(saleId, itemId, kind, amountCents));
+	function place(itemId: string, kind: "claim" | "offer", amountCents?: number, units?: number) {
+		const what = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim";
+		return send(itemId, what, () => placeEntryRequest(saleId, itemId, kind, amountCents, units));
 	}
 
 	/** The buyer's own entry: withdraw an offer, leave the backup queue, answer a counter (§4.4). */
 	function act(itemId: string, action: EntryAction, entry: MyEntry) {
-		return send(itemId, () => entryActionRequest(saleId, itemId, entry.id, action));
+		return send(itemId, action, () => entryActionRequest(saleId, itemId, entry.id, action));
 	}
 </script>
 
 <div class="mt-8 flex flex-col gap-4">
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
 		<h2 class="text-lg font-semibold">{items.length} item{items.length === 1 ? "" : "s"}</h2>
-		<p class="text-sm text-zinc-600 dark:text-zinc-400" data-testid="connection">
+		<p class="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-400" data-testid="connection">
+			{#if live}<span
+					aria-hidden="true"
+					class="size-2 rounded-full {grid.connection === 'live'
+						? 'bg-green-600 motion-safe:animate-pulse'
+						: grid.connection === 'offline'
+							? 'bg-amber-500'
+							: 'bg-zinc-400'}"
+				></span>{/if}
 			{#if !live}
 				Live updates are unavailable; reload for the latest.
 			{:else if grid.connection === "live"}
@@ -155,10 +178,10 @@
 
 	{#if signedIn && !isSeller && total.count > 0}
 		<p
-			class="sticky top-0 z-10 rounded-md bg-green-50 p-3 font-medium text-green-950 dark:bg-green-950 dark:text-green-100"
+			class="sticky top-2 z-10 rounded-md bg-green-50 p-3 font-medium text-green-950 shadow-sm ring-1 ring-green-200 dark:bg-green-950 dark:text-green-100 dark:ring-green-900"
 			data-testid="running-total"
 		>
-			Your total: {formatCents(total.cents)} · {total.count} item{total.count === 1 ? "" : "s"} won
+			Your total: {formatCents(total.cents)} · {total.count} item{total.count === 1 ? "" : "s"} claimed
 		</p>
 	{/if}
 
@@ -167,7 +190,7 @@
 	{#if shown.length === 0}
 		<p class="text-zinc-600 dark:text-zinc-400">No items match these filters.</p>
 	{/if}
-	<ul class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+	<ul class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
 		{#each shown as item (item.id)}
 			<li>
 				<LiveItemCard
@@ -184,9 +207,10 @@
 					live={grid.items[item.id]}
 					{mode}
 					signInHref="/login?next=/s/{slug}"
-					busy={busy[item.id] ?? false}
+					busy={busy[item.id] ?? null}
 					{now}
 					onclaim={() => ask("claim", item)}
+					onclaimall={(units) => ask("claim", item, units)}
 					onoffer={() => ask("offer", item)}
 					onaction={(action, entry) => void act(item.id, action, entry)}
 				/>
@@ -205,11 +229,16 @@
 </p>
 
 <EntryDialog
-	request={request && { kind: request.kind, title: request.title, priceCents: request.priceCents }}
+	request={request && {
+		kind: request.kind,
+		title: request.title,
+		priceCents: request.priceCents,
+		...(request.units === undefined ? {} : { units: request.units }),
+	}}
 	oncancel={() => (request = null)}
 	onconfirm={(amountCents) => {
 		const r = request;
 		request = null;
-		if (r) void place(r.itemId, r.kind, amountCents);
+		if (r) void place(r.itemId, r.kind, amountCents, r.units);
 	}}
 />

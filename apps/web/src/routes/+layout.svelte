@@ -1,6 +1,7 @@
 <script lang="ts">
 	import "../app.css";
 	import { onMount } from "svelte";
+	import { page } from "$app/state";
 	import SiteFooter from "#lib/components/SiteFooter.svelte";
 	import SiteHeader from "#lib/components/SiteHeader.svelte";
 	import { provideTimeZone } from "#lib/time-zone.svelte.ts";
@@ -22,5 +23,5 @@
 	<main class="flex-1">
 		{@render children()}
 	</main>
-	<SiteFooter />
+	<SiteFooter theme={data.theme} path={page.url.pathname + page.url.search} />
 </div>

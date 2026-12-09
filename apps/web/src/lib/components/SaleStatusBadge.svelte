@@ -27,11 +27,18 @@
 		archived: "bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
 		deleted: "bg-zinc-100 text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
 	};
-	const when = $derived(status === "scheduled" && liveAt !== null ? dates(liveAt) : null);
+	const when = $derived(status === "scheduled" && liveAt !== null ? dates(liveAt, "short") : null);
 </script>
 
-<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium {STYLES[status]}">
-	{LABELS[status]}{#if when}<span
+<span
+	class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap {STYLES[
+		status
+	]}"
+>
+	{#if status === "live"}<span
+			class="size-1.5 rounded-full bg-green-600 motion-safe:animate-pulse"
+			aria-hidden="true"
+		></span>{/if}{LABELS[status]}{#if when}<span class="font-medium"
 			>· opens <time datetime={new Date(liveAt ?? 0).toISOString()}>{when}</time></span
 		>{/if}
 </span>

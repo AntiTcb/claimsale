@@ -20,7 +20,10 @@ export const NOTIFICATION_CATEGORIES = [
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, { label: string; hint: string }>> = {
-	purchases: { label: "Your claims and offers", hint: "Wins, promotions, counters, invoices and shipping" },
+	purchases: {
+		label: "Your claims and offers",
+		hint: "Invoices (listing what you won), counters, payments and shipping",
+	},
 	selling: { label: "Your sales", hint: "New claims and offers, payments; batched every few minutes" },
 	followed_sellers: { label: "Sellers you follow", hint: "New sales from them" },
 	want_list: { label: "Want list matches", hint: "A card on your want list is listed in a public sale" },
@@ -99,6 +102,8 @@ export interface NotificationDraft {
 	readonly type: NotificationType;
 	readonly dedupeKey: string;
 	readonly payload: NotificationPayload;
+	/** A buyer's win: no email of its own; the invoice lists it (NOTIF-buyer-wins-invoice). */
+	readonly holdForInvoice?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -109,7 +114,8 @@ export const SELLER_DIGEST_WINDOW: Millis = 5 * MINUTE;
 /** A message is emailed only if it is still unread this long after it was sent (PLAN §3 Messaging). */
 export const MESSAGE_EMAIL_DELAY: Millis = 10 * MINUTE;
 
-export type EmailStatus = "pending" | "batched" | "sent" | "off" | "skipped" | "failed";
+/** `held`: a win, which isn't emailed on its own; the invoice email lists it (NOTIF-buyer-wins-invoice). */
+export type EmailStatus = "pending" | "batched" | "held" | "sent" | "off" | "skipped" | "failed";
 
 export interface Recipient {
 	readonly emailVerified: boolean;
@@ -123,15 +129,18 @@ export interface Recipient {
  * @spec NOTIF-preferences — email only for categories the user left on, only to a verified address;
  * the in-app notification is written either way.
  * @spec NOTIF-seller-batch — seller activity waits for the digest; messages wait for the unread delay.
+ * @spec NOTIF-buyer-wins-invoice — a win is held; the buyer hears by email once, from the invoice.
  */
 export function emailPlan(
 	type: NotificationType,
 	recipient: Recipient,
 	now: Millis,
+	holdForInvoice = false,
 ): { readonly status: EmailStatus; readonly dueAt: Millis | null } {
 	const category = categoryOf(type);
 	if (recipient.emailOff.has(category)) return { status: "off", dueAt: null };
 	if (!recipient.emailVerified) return { status: "skipped", dueAt: null };
+	if (holdForInvoice) return { status: "held", dueAt: null };
 	if (category === "selling") return { status: "batched", dueAt: now + SELLER_DIGEST_WINDOW };
 	if (category === "messages") return { status: "pending", dueAt: now + MESSAGE_EMAIL_DELAY };
 	return { status: "pending", dueAt: null };
@@ -235,6 +244,8 @@ const num = (value: unknown): number | null =>
  *
  * @spec NOTIF-idempotent — every draft's key is derived from the batch and the event's position.
  * @spec SM-2-go-live-alarm — going live (and scheduling) asks for the followers to be told.
+ * @spec NOTIF-buyer-wins-invoice — wins and promotions are held: nobody has won until the seller
+ * sends the invoice, whose email lists everything.
  */
 export function notificationsForSaleEvents(
 	events: readonly unknown[],
@@ -268,15 +279,20 @@ export function notificationsForSaleEvents(
 			userId: UserId | undefined | null,
 			type: NotificationType,
 			payload: NotificationPayload,
+			holdForInvoice = false,
 		) => {
-			if (userId) drafts.push({ userId, type, dedupeKey, payload: { ...base, ...item, ...payload } });
+			if (!userId) return;
+			const draft = { userId, type, dedupeKey, payload: { ...base, ...item, ...payload } };
+			drafts.push(holdForInvoice ? { ...draft, holdForInvoice } : draft);
 		};
 		switch (e["type"]) {
 			case "entry_won":
-				push(str(e["buyerId"]), e["via"] === "promotion" ? "claim_promoted" : "claim_won", {
-					amountCents: num(e["amountCents"]),
-					kind: entry?.kind ?? "claim",
-				});
+				push(
+					str(e["buyerId"]),
+					e["via"] === "promotion" ? "claim_promoted" : "claim_won",
+					{ amountCents: num(e["amountCents"]), kind: entry?.kind ?? "claim" },
+					true,
+				);
 				break;
 			case "counter_sent":
 				push(entry?.buyerId, "offer_countered", {
@@ -534,14 +550,14 @@ export function describeNotification(type: NotificationType, payload: Notificati
 	switch (type) {
 		case "claim_won":
 			return {
-				title: `You won ${item}`,
-				body: `${payload["kind"] === "offer" ? "Your offer" : "Your claim"} on ${item} in ${sale} won${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}. The seller sends an invoice after the sale closes.`,
+				title: `You claimed ${item}`,
+				body: `${payload["kind"] === "offer" ? "The seller accepted your offer on" : "You're first in line for"} ${item} in ${sale}${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}. It's yours once the seller finalizes the sale and sends invoices.`,
 				path: itemPath,
 				action: "View the item",
 			};
 		case "claim_promoted":
 			return {
-				title: `You were promoted: ${item} is yours`,
+				title: `You moved up: you hold ${item}`,
 				body: `A unit of ${item} in ${sale} passed to you from the backup queue${typeof payload["amountCents"] !== "number" ? "" : ` at ${money(payload, "amountCents")}`}.`,
 				path: itemPath,
 				action: "View the item",
@@ -740,6 +756,44 @@ export function sellerDigest(rows: ReadonlyArray<{ type: NotificationType; paylo
 			: `${rows.length} updates on your ${bySale.size === 1 ? "sale" : "sales"}`;
 	const only = bySale.size === 1 ? [...bySale.values()][0] : undefined;
 	return { subject, lines, path: only ? `/sell/${only.saleId}` : "/sell" };
+}
+
+/** One line of a sent invoice. */
+export interface InvoiceLineCopy {
+	readonly description: string;
+	readonly amountCents: number;
+}
+
+/**
+ * The invoice email: the one email that tells a buyer what they won in a sale. Lines of the
+ * same item are grouped ("2 × “Blue-Eyes”: $80.00 ($40.00 each)"), then the total.
+ *
+ * @spec NOTIF-buyer-wins-invoice — one email listing everything won, not one per item.
+ */
+export function invoiceEmailCopy(
+	payload: NotificationPayload,
+	lines: readonly InvoiceLineCopy[],
+): { subject: string; heading: string; lines: string[] } {
+	const sale = quoted(text(payload, "saleTitle", "a sale"));
+	const byItem = new Map<string, number[]>();
+	for (const line of lines) {
+		const amounts = byItem.get(line.description) ?? [];
+		amounts.push(line.amountCents);
+		byItem.set(line.description, amounts);
+	}
+	const grouped = [...byItem].map(([description, amounts]) => {
+		const sum = amounts.reduce((a, b) => a + b, 0);
+		if (amounts.length === 1) return `${quoted(description)}: ${formatCents(sum)}`;
+		const each = amounts.every((a) => a === amounts[0]) ? ` (${formatCents(amounts[0] ?? 0)} each)` : "";
+		return `${amounts.length} × ${quoted(description)}: ${formatCents(sum)}${each}`;
+	});
+	const subtotal = lines.reduce((sum, l) => sum + l.amountCents, 0);
+	const n = lines.length;
+	return {
+		subject: `You won ${n} ${n === 1 ? "item" : "items"} in ${sale}`,
+		heading: `The seller finalized ${sale}. Here's everything you won: ${formatCents(subtotal)} before shipping. Pick shipping and pay the seller before the deadline.`,
+		lines: grouped,
+	};
 }
 
 function digestPhrase(type: NotificationType, n: number): string {

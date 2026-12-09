@@ -69,6 +69,29 @@ describe("the claim race", () => {
 		expect((await auditOf(sale.saleId)).filter((a) => a.action === "entry_placed")).toHaveLength(25);
 	});
 
+	it("[SM-4.1-claim-units] claim all wins every free unit up to the limit in one write, with one audit row per claim", async () => {
+		const sale = await makeSale({ items: [{ quantity: 4, perBuyerLimit: 3 }] });
+		const buyer = await addUser(uid("buyer"));
+		const result = value(
+			await engine.placeEntry({
+				saleId: sale.saleId,
+				itemId: sale.itemIds[0]!,
+				buyerId: buyer,
+				kind: "claim",
+				units: 4,
+			}),
+		);
+		expect(result.placed).toBe(3);
+		expect(result.entry?.status).toBe("won");
+		const rows = await entriesOf(sale.itemIds[0]!);
+		expect(rows.map((r) => r["status"])).toEqual(["won", "won", "won"]);
+		expect(await itemRow(sale.itemIds[0]!)).toMatchObject({ units_won: 3, state: "available", version: 1 });
+		const invoices = await invoicesOf(sale.saleId);
+		expect(invoices).toHaveLength(1);
+		expect(invoices[0]!.lines).toHaveLength(3);
+		expect((await auditOf(sale.saleId)).filter((a) => a.action === "entry_placed")).toHaveLength(3);
+	});
+
 	it("claims on different items run in parallel and each item gets its own winner [SM-9-serialized-writes]", async () => {
 		const sale = await makeSale({ items: [{}, {}, {}] });
 		const buyers = await Promise.all(Array.from({ length: 9 }, () => addUser(uid("buyer"))));

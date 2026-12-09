@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SaleStatusBadge from "#lib/components/SaleStatusBadge.svelte";
+	import { VISIBILITY_LABELS } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -33,7 +34,7 @@
 					<div class="flex flex-col">
 						<a href="/sell/{sale.id}" class="font-medium underline">{sale.title}</a>
 						<span class="text-sm text-zinc-600 dark:text-zinc-400">
-							{sale.itemCount} item{sale.itemCount === 1 ? "" : "s"} · {sale.visibility}
+							{sale.itemCount} item{sale.itemCount === 1 ? "" : "s"} · {VISIBILITY_LABELS[sale.visibility]}
 						</span>
 					</div>
 					<div class="flex items-center gap-3">

@@ -1,4 +1,4 @@
-import { ImportBatchBody, RESCIND_REASONS, type RescindReasonCode } from "@claimsale/core";
+import { ImportBatchBody, MAX_CLAIM_UNITS, RESCIND_REASONS, type RescindReasonCode } from "@claimsale/core";
 import { Schema } from "effect";
 
 /**
@@ -36,6 +36,8 @@ export const PlaceEntryInput = Schema.Struct({
 	buyerId: Id,
 	kind: Schema.Literals(["claim", "offer"]),
 	amountCents: Schema.optional(Cents),
+	/** Claims only: claim this many units at once ("claim all", SM-4.1-claim-units). */
+	units: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_CLAIM_UNITS }))),
 });
 export type PlaceEntryInput = typeof PlaceEntryInput.Type;
 

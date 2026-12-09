@@ -22,6 +22,10 @@ const STYLES = {
 	short: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
 	/** "November 2026" */
 	monthYear: { month: "long", year: "numeric" },
+	/** "6:09 PM" */
+	time: { hour: "numeric", minute: "2-digit" },
+	/** "Fri" */
+	weekday: { weekday: "short" },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 export type DateStyle = keyof typeof STYLES;
@@ -31,6 +35,41 @@ export function formatDate(ms: number, style: DateStyle, timeZone: string): stri
 	// ICU versions differ on narrow and no-break spaces ("6:10\u202FPM"); plain spaces keep
 	// the server's and the browser's text the same.
 	return new Date(ms).toLocaleString(LOCALE, { ...STYLES[style], timeZone }).replace(/[\u202F\u00A0]/g, " ");
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** The calendar day of `ms` in `timeZone`, as "2026-11-20" (for "today" and "yesterday"). */
+const dayOf = (ms: number, timeZone: string): string =>
+	new Date(ms).toLocaleDateString("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * A timestamp as people say it, relative to `now`: "Just now", "5 min ago", "Today, 6:09 PM",
+ * "Yesterday, 6:09 PM", "Mon, 6:09 PM" within the week, "Nov 20, 6:09 PM" this year, else
+ * "Nov 20, 2025". Messages and notifications use it; the full date goes in a tooltip.
+ */
+export function formatRelative(ms: number, now: number, timeZone: string): string {
+	const ago = now - ms;
+	if (ago >= 0 && ago < MINUTE) return "Just now";
+	if (ago >= 0 && ago < HOUR) return `${Math.floor(ago / MINUTE)} min ago`;
+	const time = formatDate(ms, "time", timeZone);
+	const day = dayOf(ms, timeZone);
+	if (day === dayOf(now, timeZone)) return `Today, ${time}`;
+	if (day === dayOf(now - DAY, timeZone)) return `Yesterday, ${time}`;
+	if (ago > 0 && ago < 6 * DAY) return `${formatDate(ms, "weekday", timeZone)}, ${time}`;
+	if (day.slice(0, 4) === dayOf(now, timeZone).slice(0, 4)) return formatDate(ms, "short", timeZone);
+	return formatDate(ms, "date", timeZone);
+}
+
+/** A span of hours as people say it: "12 hours", "1 day", "2 days", "36 hours". */
+export function formatHours(hours: number): string {
+	if (hours >= 24 && hours % 24 === 0) {
+		const days = hours / 24;
+		return `${days} day${days === 1 ? "" : "s"}`;
+	}
+	return `${hours} hour${hours === 1 ? "" : "s"}`;
 }
 
 /** Whether a value (from a cookie, so untrusted) names a time zone Intl knows. */

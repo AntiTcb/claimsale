@@ -43,7 +43,7 @@ describe("SaleStatusBadge", () => {
 			props: { status: "scheduled", liveAt },
 			context: timeZoneContext("America/New_York"),
 		});
-		await expect.element(page.getByText("Nov 20, 2026, 6:09 PM")).toBeVisible();
+		await expect.element(page.getByText("Nov 20, 6:09 PM")).toBeVisible();
 	});
 
 	it("shows plain labels for other statuses", async () => {

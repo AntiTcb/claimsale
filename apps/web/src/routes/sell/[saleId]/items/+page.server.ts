@@ -49,6 +49,8 @@ export const load: PageServerLoad = async (event) => {
 			title: item.title,
 			price: priceInputValue(item.priceCents),
 			quantity: String(item.quantity),
+			/** Blank when one buyer may take every unit (D12). */
+			perBuyerLimit: item.perBuyerLimit >= item.quantity ? "" : String(item.perBuyerLimit),
 			gameId: item.gameId,
 			kind: item.kind,
 			condition: item.condition ?? "",
@@ -70,6 +72,7 @@ function readItem(data: FormData): ItemInput {
 		title: field(data, "title"),
 		price: field(data, "price"),
 		quantity: field(data, "quantity"),
+		perBuyerLimit: field(data, "perBuyerLimit"),
 		gameId: field(data, "gameId"),
 		kind: field(data, "kind"),
 		condition: field(data, "condition"),
@@ -108,7 +111,7 @@ export const actions: Actions = {
 		return {
 			action: "add" as const,
 			added: added.value.id,
-			values: { ...values, title: "", price: "", quantity: "", attributes: "" },
+			values: { ...values, title: "", price: "", quantity: "", perBuyerLimit: "", attributes: "" },
 		};
 	},
 

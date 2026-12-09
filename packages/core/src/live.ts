@@ -72,6 +72,8 @@ export interface LiveItem {
 	readonly quantity: number;
 	readonly freeUnits: number;
 	readonly unitsWon: number;
+	/** Most units one buyer can hold (D12): public, so the page can offer "claim all". */
+	readonly perBuyerLimit: number;
 	/** Pending claims and offers (SM-3-counts-public). */
 	readonly claimCount: number;
 	readonly offerCount: number;
@@ -142,12 +144,29 @@ export function liveItem(
 		quantity: item.quantity,
 		freeUnits: freeUnits(item),
 		unitsWon: unitsHeld(item),
+		perBuyerLimit: item.perBuyerLimit,
 		claimCount: counts.claims,
 		offerCount: counts.offers,
 		decisionDeadline: item.decisionDeadline,
 		offers,
 		mine,
 	};
+}
+
+/**
+ * How many units the viewer could claim at once right now ("claim all"): the free units,
+ * capped by what their per-buyer limit leaves (D12); 0 while they have a pending entry
+ * (SM-4.1-one-open-entry) or while the seller is deciding (claims wouldn't win outright).
+ *
+ * @spec SM-4.1-claim-units
+ */
+export function claimableUnits(
+	item: Pick<LiveItem, "freeUnits" | "perBuyerLimit" | "mine" | "state">,
+): number {
+	if (item.state !== "available") return 0;
+	if (item.mine.some((e) => e.status === "open" || e.status === "countered")) return 0;
+	const held = item.mine.filter((e) => holdsUnit(e.status)).length;
+	return Math.max(0, Math.min(item.freeUnits, item.perBuyerLimit - held));
 }
 
 /**

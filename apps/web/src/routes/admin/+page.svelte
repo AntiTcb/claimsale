@@ -13,7 +13,7 @@
 	<meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<section class="mx-auto max-w-5xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Admin</h1>
 	<p class="mt-2 text-sm"><a href="/admin/reports" class="underline">Reports</a></p>
 	{#if form?.message}

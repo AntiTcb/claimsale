@@ -11,10 +11,7 @@
 	];
 </script>
 
-<nav
-	aria-label="Admin sections"
-	class="mx-auto max-w-5xl border-b border-zinc-200 px-4 pt-6 dark:border-zinc-800"
->
+<nav aria-label="Admin sections" class="page-wide border-b border-zinc-200 pt-6 dark:border-zinc-800">
 	<ul class="flex flex-wrap gap-4 text-sm">
 		{#each tabs as tab (tab.href)}
 			{@const current = page.url.pathname === tab.href}

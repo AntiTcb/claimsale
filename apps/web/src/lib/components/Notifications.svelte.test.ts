@@ -40,7 +40,7 @@ describe("NotificationList", () => {
 			notifications: [
 				{
 					id: "n1",
-					title: "You won “Mew”",
+					title: "You claimed “Mew”",
 					body: "Your claim won.",
 					read: false,
 					createdAt: 1_700_000_000_000,
@@ -50,10 +50,10 @@ describe("NotificationList", () => {
 		});
 		const items = page.getByRole("list", { name: "Notifications" }).getByRole("listitem");
 		expect(items.elements()).toHaveLength(2);
-		await expect.element(page.getByRole("button", { name: /Unread: You won “Mew”/ })).toBeVisible();
+		await expect.element(page.getByRole("button", { name: /Unread: You claimed “Mew”/ })).toBeVisible();
 		await expect.element(page.getByRole("button", { name: /^Invoice/ })).toBeVisible();
 		const form = page
-			.getByRole("button", { name: /You won/ })
+			.getByRole("button", { name: /You claimed/ })
 			.element()
 			.closest("form")!;
 		expect(form.getAttribute("action")).toBe("?/open");

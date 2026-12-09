@@ -318,7 +318,7 @@
 	<title>Import items · {data.sale.title} · ClaimSale</title>
 </svelte:head>
 
-<section class="mx-auto max-w-6xl px-4 py-8">
+<section class="page-wide py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Import items</h1>
 	<p class="sr-only" role="status" aria-live="polite">{status}</p>
 	{#if status}<p class="mt-2 text-sm" aria-hidden="true">{status}</p>{/if}

@@ -10,11 +10,15 @@
  * - `notify_deliver`    send the due emails of these notifications (fan-out chunks, message nudges)
  * - `notify_digest`     send a seller's digest (sent with a delay of SELLER_DIGEST_WINDOW)
  * - `allowlist_invites` email a private sale's invite list (deferred from WS-A)
+ *
+ * A buyer's wins are never emailed on their own: the invoice email lists them, once the
+ * seller sends it (NOTIF-buyer-wins-invoice).
  */
 import {
 	describeNotification,
 	emailPlan,
 	followerNotifications,
+	invoiceEmailCopy,
 	MESSAGE_EMAIL_DELAY,
 	notificationsForSaleEvents,
 	referencedIds,
@@ -38,6 +42,7 @@ import {
 	followerIds,
 	hasOtherBatched,
 	insertNotifications,
+	invoiceLinesFor,
 	loadInviteSale,
 	loadPostedMessage,
 	loadSaleContext,
@@ -133,7 +138,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 		for (const draft of drafts) {
 			const recipient = people.get(draft.userId);
 			if (!recipient) continue;
-			const plan = emailPlan(draft.type, recipient, now);
+			const plan = emailPlan(draft.type, recipient, now, draft.holdForInvoice);
 			rows.push({
 				id: uuidv7(),
 				userId: draft.userId,
@@ -195,6 +200,41 @@ const deliverOrQueue = (deps: NotifyDeps, ids: readonly string[]) =>
 // ---------------------------------------------------------------------------
 // Sending email
 
+/**
+ * One notification's email. An invoice's email lists what the buyer won.
+ *
+ * @spec NOTIF-buyer-wins-invoice — the invoice email is the one email listing every win.
+ */
+function emailFor(
+	deps: NotifyDeps,
+	row: ClaimedNotification,
+	invoiceLines: ReadonlyMap<string, ReadonlyArray<{ description: string; amountCents: number }>>,
+) {
+	const copy = describeNotification(row.type, row.payload);
+	const lines =
+		row.type === "invoice_sent" && typeof row.payload["invoiceId"] === "string"
+			? invoiceLines.get(row.payload["invoiceId"])
+			: undefined;
+	if (lines && lines.length > 0) {
+		const invoice = invoiceEmailCopy(row.payload, lines);
+		return digestEmail({
+			subject: invoice.subject,
+			heading: invoice.heading,
+			lines: invoice.lines,
+			actionLabel: copy.action,
+			url: link(deps, copy.path),
+			preferencesUrl: link(deps, PREFERENCES_PATH),
+		});
+	}
+	return notificationEmail({
+		title: copy.title,
+		body: copy.body,
+		actionLabel: copy.action,
+		url: link(deps, copy.path),
+		preferencesUrl: link(deps, PREFERENCES_PATH),
+	});
+}
+
 /** Sends the claimed notifications' emails; one that was read in the meantime isn't sent. */
 const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 	Effect.gen(function* () {
@@ -207,6 +247,14 @@ const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 			deps.db,
 			unread.map((r) => r.userId),
 		);
+		const invoiceLines = yield* invoiceLinesFor(
+			deps.db,
+			unread.flatMap((r) =>
+				r.type === "invoice_sent" && typeof r.payload["invoiceId"] === "string"
+					? [r.payload["invoiceId"]]
+					: [],
+			),
+		);
 		const now = yield* Clock.currentTimeMillis;
 		let sent = 0;
 		const failed: string[] = [];
@@ -216,14 +264,7 @@ const sendClaimed = (deps: NotifyDeps, rows: readonly ClaimedNotification[]) =>
 				failed.push(row.id);
 				continue;
 			}
-			const copy = describeNotification(row.type, row.payload);
-			const mail = notificationEmail({
-				title: copy.title,
-				body: copy.body,
-				actionLabel: copy.action,
-				url: link(deps, copy.path),
-				preferencesUrl: link(deps, PREFERENCES_PATH),
-			});
+			const mail = emailFor(deps, row, invoiceLines);
 			const ok = yield* mailer.send({ to, ...mail }).pipe(
 				Effect.as(true),
 				Effect.catchTag("MailError", (error) =>

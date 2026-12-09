@@ -7,6 +7,7 @@ import {
 	describeStoredNotification,
 	emailPlan,
 	followerNotifications,
+	invoiceEmailCopy,
 	matchesWant,
 	MESSAGE_EMAIL_DELAY,
 	NOTIFICATION_CATEGORIES,
@@ -94,6 +95,7 @@ describe("sale events → notifications", () => {
 					amountCents: 4000,
 					kind: "claim",
 				},
+				holdForInvoice: true,
 			},
 		]);
 	});
@@ -304,14 +306,22 @@ describe("sale events → notifications", () => {
 			["buyer-a", "invoice_shipped"],
 			["seller", "seller_buyer_paid"],
 		]);
-		expect(followUps).toEqual({ followers: null, matchWantLists: false, sendInvites: false });
+		expect(followUps).toEqual({
+			followers: null,
+			matchWantLists: false,
+			sendInvites: false,
+		});
 	});
 
 	it("[TCG-want-list-notify] items changed after publishing are matched again while the sale is open", () => {
 		const changed = [{ type: "listings_changed" }];
 		for (const status of ["scheduled", "live"]) {
 			const { drafts, followUps } = map(changed, context({ sale: { ...sale, status } }));
-			expect(followUps).toEqual({ followers: null, matchWantLists: true, sendInvites: false });
+			expect(followUps).toEqual({
+				followers: null,
+				matchWantLists: true,
+				sendInvites: false,
+			});
 			expect(drafts).toEqual([]);
 		}
 		for (const status of ["draft", "closed", "archived"]) {
@@ -329,6 +339,62 @@ describe("sale events → notifications", () => {
 		expect(
 			referencedIds([{ entryId: "e1", itemId: "i1" }, { entryId: "e1", invoiceId: "v1" }, "junk", null]),
 		).toEqual({ entryIds: ["e1"], itemIds: ["i1"], invoiceIds: ["v1"] });
+	});
+});
+
+/** An entry_won event, as the SaleEngine commits it. */
+const winEvent = (via: string, entryId = "e-claim") => ({
+	type: "entry_won",
+	entryId,
+	buyerId: "buyer-a",
+	amountCents: 4000,
+	via,
+	itemId: "item-1",
+});
+
+describe("buyer wins and the invoice email", () => {
+	it("[NOTIF-buyer-wins-invoice] every win and promotion is held, live or after close", () => {
+		for (const status of ["live", "closed"]) {
+			const { drafts } = map(
+				[winEvent("instant"), winEvent("promotion", "e-offer"), winEvent("award")],
+				context({ sale: { ...sale, status } }),
+			);
+			expect(drafts.map((d) => [d.type, d.holdForInvoice])).toEqual([
+				["claim_won", true],
+				["claim_promoted", true],
+				["claim_won", true],
+			]);
+		}
+	});
+
+	it("[NOTIF-buyer-wins-invoice] the invoice is emailed as usual, not held", () => {
+		const { drafts } = map([{ type: "invoice_sent", invoiceId: "inv-1", dueAt: 9 }]);
+		expect(drafts.map((d) => [d.type, d.holdForInvoice])).toEqual([["invoice_sent", undefined]]);
+	});
+
+	it("[NOTIF-buyer-wins-invoice] the invoice email lists every unit won, grouped by item, with the total", () => {
+		const copy = invoiceEmailCopy({ saleTitle: "Weekend YGO" }, [
+			{ description: "Blue-Eyes", amountCents: 4000 },
+			{ description: "Dark Magician", amountCents: 1250 },
+			{ description: "Blue-Eyes", amountCents: 4000 },
+		]);
+		expect(copy).toEqual({
+			subject: "You won 3 items in “Weekend YGO”",
+			heading:
+				"The seller finalized “Weekend YGO”. Here's everything you won: $92.50 before shipping. Pick shipping and pay the seller before the deadline.",
+			lines: ["2 × “Blue-Eyes”: $80.00 ($40.00 each)", "“Dark Magician”: $12.50"],
+		});
+		expect(invoiceEmailCopy({ saleTitle: "T" }, [{ description: "A", amountCents: 100 }]).subject).toBe(
+			"You won 1 item in “T”",
+		);
+	});
+
+	it("[NOTIF-buyer-wins-invoice] units of one item at different prices show their sum only", () => {
+		const { lines } = invoiceEmailCopy({ saleTitle: "T" }, [
+			{ description: "A", amountCents: 500 },
+			{ description: "A", amountCents: 400 },
+		]);
+		expect(lines).toEqual(["2 × “A”: $9.00"]);
 	});
 });
 
@@ -424,6 +490,12 @@ describe("email decisions", () => {
 		});
 	});
 
+	it("[NOTIF-buyer-wins-invoice] a win is held for the invoice, unless email is off or unverified", () => {
+		expect(emailPlan("claim_won", on, 0, true)).toEqual({ status: "held", dueAt: null });
+		expect(emailPlan("claim_won", { ...on, emailOff: new Set(["purchases"]) }, 0, true).status).toBe("off");
+		expect(emailPlan("claim_won", { ...on, emailVerified: false }, 0, true).status).toBe("skipped");
+	});
+
 	it("[NOTIF-seller-batch] seller activity waits for the digest window", () => {
 		expect(emailPlan("seller_new_claim", on, 1000)).toEqual({
 			status: "batched",
@@ -485,11 +557,29 @@ describe("email decisions", () => {
 	it("an unknown stored type still renders", () => {
 		expect(describeNotification("from_the_future" as never, {}).path).toBe("/me/notifications");
 		expect(describeStoredNotification("from_the_future", "{}").title).toBe("ClaimSale update");
-		expect(describeStoredNotification("claim_won", '{"itemTitle":"Mew"}').title).toBe("You won “Mew”");
+		expect(describeStoredNotification("claim_won", '{"itemTitle":"Mew"}').title).toBe("You claimed “Mew”");
+	});
+
+	it("[NOTIF-buyer-wins-invoice] before invoices go out, the bell says claimed, not won", () => {
+		const claim = describeNotification("claim_won", { itemTitle: "Mew", saleTitle: "S", amountCents: 500 });
+		expect(claim.title).toBe("You claimed “Mew”");
+		expect(claim.body).toBe(
+			"You're first in line for “Mew” in “S” at $5.00. It's yours once the seller finalizes the sale and sends invoices.",
+		);
+		expect(describeNotification("claim_won", { kind: "offer", itemTitle: "Mew" }).body).toMatch(
+			/^The seller accepted your offer on “Mew”/,
+		);
+		expect(describeNotification("claim_promoted", { itemTitle: "Mew" }).title).toBe(
+			"You moved up: you hold “Mew”",
+		);
+		for (const type of ["claim_won", "claim_promoted"] as const) {
+			const copy = describeNotification(type, { itemTitle: "Mew", saleTitle: "S" });
+			expect(`${copy.title} ${copy.body}`).not.toMatch(/\bwon\b|is yours/);
+		}
 	});
 
 	it("copy degrades gracefully when payload fields are missing", () => {
-		expect(describeNotification("claim_won", {}).title).toBe("You won “an item”");
+		expect(describeNotification("claim_won", {}).title).toBe("You claimed “an item”");
 		expect(describeNotification("invoice_sent", { totalCents: null }).body).toMatch(
 			/^Your invoice is ready./,
 		);

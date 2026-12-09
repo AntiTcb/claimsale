@@ -75,9 +75,33 @@ describe("claims and offers from the web", () => {
 			{ itemId: "i1", kind: "offer" },
 			{ itemId: "i1", kind: "offer", amountCents: 3.5 },
 			{ kind: "claim" },
+			{ itemId: "i1", kind: "claim", units: 0 },
+			{ itemId: "i1", kind: "claim", units: 2.5 },
+			{ itemId: "i1", kind: "claim", units: 51 },
 		]) {
 			expect(parsePlaceEntry(bad)).toBeUndefined();
 		}
+	});
+
+	it("[SM-4.1-claim-units] passes a claim-all's units to the engine and says how many went in", async () => {
+		expect(parsePlaceEntry({ itemId: "i1", kind: "claim", units: 1 })).toEqual({
+			itemId: "i1",
+			kind: "claim",
+		});
+		const saleId = await liveSale();
+		const { engine, calls } = fakeEngine({
+			ok: true,
+			value: { ...won.value, value: { ...won.value.value, placed: 3 } },
+		});
+		const response = await placeEntry(
+			{ db, secret: SECRET, engine },
+			{ user: buyer, unlockCookie: undefined },
+			saleId,
+			{ itemId: "i1", kind: "claim", units: 3 },
+		);
+		expect(response.status).toBe(201);
+		expect(response.body["claimed"]).toBe(3);
+		expect(calls).toEqual([{ saleId, itemId: "i1", buyerId: "buyer", kind: "claim", units: 3 }]);
 	});
 
 	it("sends the signed-in buyer's claim to the engine and answers 201", async () => {

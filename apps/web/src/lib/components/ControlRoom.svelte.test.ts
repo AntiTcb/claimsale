@@ -132,7 +132,7 @@ describe("ControlRoomItem", () => {
 		// Sold out: backups can't be awarded until a unit is free.
 		await expect.element(page.getByRole("button", { name: /^Award/ })).not.toBeInTheDocument();
 		expect(text(page.getByTestId("queue-entry"))).toContain("#1 Brock S · Claim $40.00");
-		await page.getByText("Rescind @ash's win").click();
+		await page.getByText("Rescind @ash's claim").click();
 		const reason = page.getByRole("combobox", { name: "Reason" });
 		await expect.element(reason).toBeVisible();
 		await expect

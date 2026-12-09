@@ -4,6 +4,7 @@ import {
 	type DateStyle,
 	FALLBACK_TIME_ZONE,
 	formatDate,
+	formatRelative,
 	TIME_ZONE_COOKIE,
 } from "./dates.ts";
 
@@ -47,7 +48,10 @@ export const timeZoneContext = (timeZone: string): Map<symbol, TimeZoneState> =>
  * reads the zone when called, so the template updates once the browser's zone is known.
  * Outside the root layout (component tests) it uses the runtime's own zone.
  */
-export function useDates(): (ms: number, style?: DateStyle) => string {
+export function useDates(): (ms: number, style?: DateStyle | "relative") => string {
 	const zone = getContext<TimeZoneState | undefined>(KEY);
-	return (ms, style = "dateTime") => formatDate(ms, style, zone?.current ?? browserTimeZone());
+	return (ms, style = "dateTime") => {
+		const timeZone = zone?.current ?? browserTimeZone();
+		return style === "relative" ? formatRelative(ms, Date.now(), timeZone) : formatDate(ms, style, timeZone);
+	};
 }

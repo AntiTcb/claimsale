@@ -1,3 +1,4 @@
+import { MAX_CLAIM_UNITS } from "@claimsale/core";
 import type { Db } from "@claimsale/db";
 import type { ItemCommandResult, Outcome, RpcResult } from "@claimsale/engine";
 import { accessFor, type AccessViewer } from "./sale-access.ts";
@@ -76,14 +77,23 @@ export interface PlaceEntryBody {
 	readonly itemId: string;
 	readonly kind: "claim" | "offer";
 	readonly amountCents?: number;
+	/** Claims only: how many units to claim at once ("claim all", SM-4.1-claim-units). */
+	readonly units?: number;
 }
 
 /** Parses the JSON body; undefined when it isn't a claim or an offer. */
 export function parsePlaceEntry(body: unknown): PlaceEntryBody | undefined {
 	if (body === null || typeof body !== "object") return undefined;
-	const { itemId, kind, amountCents }: Record<string, unknown> = Object.fromEntries(Object.entries(body));
+	const { itemId, kind, amountCents, units }: Record<string, unknown> = Object.fromEntries(
+		Object.entries(body),
+	);
 	if (typeof itemId !== "string" || itemId.length === 0 || itemId.length > 64) return undefined;
-	if (kind === "claim") return { itemId, kind };
+	if (kind === "claim") {
+		if (units === undefined || units === 1) return { itemId, kind };
+		if (typeof units === "number" && Number.isSafeInteger(units) && units > 1 && units <= MAX_CLAIM_UNITS)
+			return { itemId, kind, units };
+		return undefined;
+	}
 	if (
 		kind === "offer" &&
 		typeof amountCents === "number" &&
@@ -133,6 +143,7 @@ export async function placeEntry(
 		buyerId: viewer.user.id,
 		kind: input.kind,
 		...(input.amountCents === undefined ? {} : { amountCents: input.amountCents }),
+		...(input.units === undefined ? {} : { units: input.units }),
 	})) as RpcResult<Outcome<ItemCommandResult>>;
 	if (!result.ok) {
 		return { status: 503, body: { code: "engine_unavailable", message: "Try again in a moment" } };
@@ -141,7 +152,7 @@ export async function placeEntry(
 	if (!outcome.ok) {
 		return { status: STATUS_BY_CODE[outcome.error.code] ?? 409, body: { ...outcome.error } };
 	}
-	const { entry, item } = outcome.value;
+	const { entry, item, placed } = outcome.value;
 	return {
 		status: 201,
 		body: {
@@ -152,6 +163,7 @@ export async function placeEntry(
 				amountCents: entry.amountCents,
 			},
 			item: { id: item.id, state: item.state, version: item.version },
+			...(placed === undefined ? {} : { claimed: placed }),
 		},
 	};
 }

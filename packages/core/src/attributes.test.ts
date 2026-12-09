@@ -4,7 +4,9 @@ import {
 	certificateUrl,
 	coerceAttribute,
 	coerceAttributes,
+	displayAttributes,
 	formatAttribute,
+	humanize,
 	GRADES,
 	ITEM_KINDS,
 	validateAttributes,
@@ -215,5 +217,36 @@ describe("attribute edge cases [TCG-attribute-schema]", () => {
 		expect(issuesOf(validateAttributes("sealed", game("mtg"), { name: "Box", repack: "maybe" }))).toEqual([
 			{ field: "repack", message: "Repack (not factory sealed) must be yes or no" },
 		]);
+	});
+});
+
+describe("attributes on buyer-facing pages", () => {
+	it("shows field labels and display names, in field order, without the seller-only and repeated keys", () => {
+		const rows = displayAttributes("single", game("yugioh"), {
+			tcgplayer_product_id: 1234,
+			name: "Dark Magician",
+			condition: "LP",
+			language: "en",
+			edition: "1st",
+			set_code: "LOB",
+		});
+		expect(rows.map((r) => [r.label, r.value])).toEqual([
+			["Set code", "LOB"],
+			["Language", "English"],
+			["Edition", "1st Edition"],
+		]);
+	});
+
+	it("humanizes keys and values it has no field for, and booleans", () => {
+		expect(displayAttributes("single", game("mtg"), { treatment: "extended-art" })).toEqual([
+			{ key: "treatment", label: "Treatment", value: "Extended art" },
+		]);
+		expect(displayAttributes("single", null, { language: "ja", print_note: "x", altered: true })).toEqual([
+			{ key: "language", label: "Language", value: "Japanese" },
+			{ key: "print_note", label: "Print note", value: "x" },
+			{ key: "altered", label: "Altered", value: "Yes" },
+		]);
+		expect(humanize("set_code")).toBe("Set code");
+		expect(humanize("cardType")).toBe("Card type");
 	});
 });

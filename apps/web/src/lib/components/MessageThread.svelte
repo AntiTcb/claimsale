@@ -12,7 +12,7 @@
 	let { messages, canReport = true }: Props = $props();
 	const dates = useDates();
 
-	const when = (at: number) => dates(at, "short");
+	const when = (at: number) => dates(at, "relative");
 </script>
 
 {#if messages.length === 0}
@@ -28,7 +28,9 @@
 				>
 					<p class="text-xs opacity-75">
 						{message.mine ? "You" : message.senderName} ·
-						<time datetime={new Date(message.createdAt).toISOString()}>{when(message.createdAt)}</time>
+						<time datetime={new Date(message.createdAt).toISOString()} title={dates(message.createdAt)}
+							>{when(message.createdAt)}</time
+						>
 					</p>
 					{#if message.body}<p class="whitespace-pre-wrap break-words">{message.body}</p>{/if}
 					{#each message.attachments as photo, i (photo.id)}

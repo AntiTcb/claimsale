@@ -4,6 +4,7 @@ import { auth } from "#lib/server/context.ts";
 import { forwardCookies } from "#lib/server/cookies.ts";
 import { isOnboardingExempt, needsOnboarding } from "#lib/server/onboarding.ts";
 import { activeTraceIds, reportError } from "#lib/server/runtime.ts";
+import { colorScheme, parseTheme, THEME_COOKIE } from "#lib/theme.ts";
 
 /** Paths that never need the session: Better Auth's own routes and machine endpoints. */
 const SESSIONLESS = ["/api/auth/", "/api/health", "/api/debug/", "/api/test/", "/api/staging/", "/_app/"];
@@ -32,7 +33,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 			redirect(303, `/onboarding?next=${encodeURIComponent(path + event.url.search)}`);
 		}
 	}
-	return resolve(event);
+	// The viewer's colour theme, on <html> before the page paints (lib/theme.ts).
+	const theme = parseTheme(event.cookies.get(THEME_COOKIE));
+	return resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace("%claimsale.theme%", theme).replace("%claimsale.colorScheme%", colorScheme(theme)),
+	});
 };
 
 /**

@@ -52,7 +52,7 @@ describe("the bell", () => {
 		const list = await listNotifications(db, "ash");
 		expect(list.map((n) => [n.id, n.title, n.path, n.read])).toEqual([
 			["n2", "“Vintage” is live", "/s/t", false],
-			["n1", "You won “Mew”", "/s/s/i/i", false],
+			["n1", "You claimed “Mew”", "/s/s/i/i", false],
 		]);
 	});
 

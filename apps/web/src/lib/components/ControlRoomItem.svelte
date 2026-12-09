@@ -83,9 +83,9 @@
 		</p>
 	{/if}
 
-	<h3 class="mt-4 text-sm font-semibold">Winners</h3>
+	<h3 class="mt-4 text-sm font-semibold">Claimed by</h3>
 	{#if item.winners.length === 0}
-		<p class="text-sm text-zinc-600 dark:text-zinc-400">No winner yet.</p>
+		<p class="text-sm text-zinc-600 dark:text-zinc-400">Nobody has claimed this yet.</p>
 	{:else}
 		<ul class="mt-1 flex flex-col gap-2">
 			{#each item.winners as entry (entry.id)}
@@ -98,7 +98,7 @@
 					</p>
 					<p class="text-xs text-zinc-600 dark:text-zinc-400">{record(entry)}</p>
 					<details class="mt-2">
-						<summary class="cursor-pointer text-sm underline">Rescind {who(entry)}'s win</summary>
+						<summary class="cursor-pointer text-sm underline">Rescind {who(entry)}'s claim</summary>
 						<form method="POST" action="?/rescind" use:enhance class="mt-2 flex flex-col gap-2">
 							<input type="hidden" name="itemId" value={item.id} />
 							<input type="hidden" name="entryId" value={entry.id} />
@@ -243,7 +243,7 @@
 			<summary class="cursor-pointer text-sm underline">Withdraw {item.title}</summary>
 			<form method="POST" action="?/withdrawItem" use:enhance class="mt-2 flex flex-col gap-2 text-sm">
 				<input type="hidden" name="itemId" value={item.id} />
-				<p>Open claims and offers end. Winners stay; rescind them one by one if you need to.</p>
+				<p>Open claims and offers end. Claims in first place stay; rescind them one by one if you need to.</p>
 				<button type="submit" class="self-start rounded-md bg-red-700 px-3 py-1 text-white"
 					>Withdraw item</button
 				>

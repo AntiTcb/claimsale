@@ -350,6 +350,26 @@ export const dueDigestUsers = (db: D1Database, now: number, limit: number) =>
 		return results.map((r) => r.user_id);
 	});
 
+/** The lines of these invoices, oldest first, for the invoice email (NOTIF-buyer-wins-invoice). */
+export const invoiceLinesFor = (db: D1Database, invoiceIds: readonly string[]) =>
+	d1("invoice lines", async () => {
+		const byInvoice = new Map<string, Array<{ description: string; amountCents: number }>>();
+		if (invoiceIds.length === 0) return byInvoice;
+		const { results } = await db
+			.prepare(
+				`SELECT invoice_id, description, amount_cents FROM invoice_lines
+				WHERE invoice_id IN (SELECT value FROM json_each(?1)) ORDER BY created_at, id`,
+			)
+			.bind(ids(new Set(invoiceIds)))
+			.all<{ invoice_id: string; description: string; amount_cents: number }>();
+		for (const r of results) {
+			const list = byInvoice.get(r.invoice_id) ?? [];
+			list.push({ description: r.description, amountCents: r.amount_cents });
+			byInvoice.set(r.invoice_id, list);
+		}
+		return byInvoice;
+	});
+
 export const markSkipped = (db: D1Database, notificationIds: readonly string[]) =>
 	d1("mark skipped", async () => {
 		if (notificationIds.length === 0) return;

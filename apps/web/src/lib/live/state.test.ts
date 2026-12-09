@@ -10,8 +10,10 @@ import {
 	mergeSale,
 	NO_FILTER,
 	parseDollars,
+	pendingLabel,
 	positionLabel,
 	saleAnnouncement,
+	unitsHeld,
 } from "./state.ts";
 
 const item = (overrides: Partial<LiveItem> = {}): LiveItem => ({
@@ -21,6 +23,7 @@ const item = (overrides: Partial<LiveItem> = {}): LiveItem => ({
 	quantity: 1,
 	freeUnits: 1,
 	unitsWon: 0,
+	perBuyerLimit: 1,
 	claimCount: 0,
 	offerCount: 0,
 	decisionDeadline: null,
@@ -103,7 +106,7 @@ describe("the buyer's position", () => {
 
 	it("announces the buyer's own changes only, once each [LIVE-position]", () => {
 		const won = item({ version: 2, mine: [entry({ status: "won", position: { kind: "won", rank: 1 } })] });
-		expect(announcements(item(), won, "Charizard")).toEqual(["You're #1 — Charizard is yours."]);
+		expect(announcements(item(), won, "Charizard")).toEqual(["You're #1 for Charizard."]);
 		expect(announcements(won, { ...won, version: 3, claimCount: 4 }, "Charizard")).toEqual([]);
 		const backup = item({ mine: [entry()] });
 		expect(announcements(undefined, backup, "Pikachu")).toEqual(["You're backup #2 for Pikachu."]);
@@ -151,7 +154,18 @@ describe("the buyer's position", () => {
 			),
 		).toEqual([]);
 	});
+
+	it("[SM-4.1-claim-units] reads out a claim-all as one sentence", () => {
+		const after = item({ quantity: 3, mine: [wonEntry("a", 1), wonEntry("b", 2), wonEntry("c", 3)] });
+		expect(announcements(item(), after, "Booster")).toEqual(["You claimed 3 of Booster."]);
+		expect(unitsHeld(after)).toBe(3);
+		expect(pendingLabel("claim_all")).toBe("Claiming…");
+	});
 });
+
+function wonEntry(id: string, rank: number): MyEntry {
+	return entry({ id, status: "won", position: { kind: "won", rank } });
+}
 
 describe("filters", () => {
 	const base = { id: "i1", priceCents: 4000, gameId: "pokemon", state: "available" as const };

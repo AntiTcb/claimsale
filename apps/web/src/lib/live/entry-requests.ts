@@ -34,16 +34,25 @@ async function post(
 	}
 }
 
-/** A claim or an offer (`POST /api/sales/[saleId]/entries`). */
+/**
+ * A claim or an offer (`POST /api/sales/[saleId]/entries`); `units` > 1 claims that many
+ * at once ("claim all", SM-4.1-claim-units).
+ */
 export function placeEntryRequest(
 	saleId: string,
 	itemId: string,
 	kind: "claim" | "offer",
 	amountCents?: number,
+	units?: number,
 ): Promise<RequestResult> {
 	return post(
 		`/api/sales/${encodeURIComponent(saleId)}/entries`,
-		{ itemId, kind, ...(amountCents === undefined ? {} : { amountCents }) },
+		{
+			itemId,
+			kind,
+			...(amountCents === undefined ? {} : { amountCents }),
+			...(units === undefined || units <= 1 ? {} : { units }),
+		},
 		201,
 		"Sign in to claim.",
 	);

@@ -11,7 +11,7 @@
 	import EntryDialog from "./EntryDialog.svelte";
 	import { entryActionRequest, placeEntryRequest, type RequestResult } from "#lib/live/entry-requests.ts";
 	import { LiveGrid } from "#lib/live/live-grid.svelte.ts";
-	import type { EntryAction } from "#lib/live/state.ts";
+	import type { EntryAction, PendingRequest } from "#lib/live/state.ts";
 
 	/**
 	 * Claim, offer and the buyer's own entry on the item page (/s/[slug]/i/[itemId], WS-M2):
@@ -83,28 +83,36 @@
 	);
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-	let busy = $state(false);
-	let request: "claim" | "offer" | null = $state(null);
+	let busy: PendingRequest | null = $state(null);
+	let request: { kind: "claim" | "offer"; units?: number } | null = $state(null);
 
-	async function send(run: () => Promise<RequestResult>) {
-		busy = true;
+	async function send(what: PendingRequest, run: () => Promise<RequestResult>) {
+		busy = what;
 		try {
 			const result = await run();
 			if (!result.ok) grid.announce(result.message);
 			else if (grid.connection !== "live") await refresh();
 		} finally {
-			busy = false;
+			busy = null;
 		}
 	}
 
-	/** @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off. */
-	function ask(kind: "claim" | "offer") {
-		if (kind === "claim" && !confirmClaims) void send(() => placeEntryRequest(saleId, item.id, "claim"));
-		else request = kind;
+	function place(kind: "claim" | "offer", amountCents?: number, units?: number) {
+		const what = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim";
+		void send(what, () => placeEntryRequest(saleId, item.id, kind, amountCents, units));
+	}
+
+	/**
+	 * @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off.
+	 * @spec SM-4.1-claim-units — "claim all" asks for that many units in one request.
+	 */
+	function ask(kind: "claim" | "offer", units?: number) {
+		if (kind === "claim" && !confirmClaims) place("claim", undefined, units);
+		else request = { kind, ...(units === undefined ? {} : { units }) };
 	}
 
 	function act(action: EntryAction, entry: MyEntry) {
-		void send(() => entryActionRequest(saleId, item.id, entry.id, action));
+		void send(action, () => entryActionRequest(saleId, item.id, entry.id, action));
 	}
 </script>
 
@@ -142,6 +150,7 @@
 		{busy}
 		{now}
 		onclaim={() => ask("claim")}
+		onclaimall={(units) => ask("claim", units)}
 		onoffer={() => ask("offer")}
 		onaction={act}
 	/>
@@ -157,11 +166,16 @@
 </p>
 
 <EntryDialog
-	request={request && { kind: request, title: item.title, priceCents: item.priceCents }}
+	request={request && {
+		kind: request.kind,
+		title: item.title,
+		priceCents: item.priceCents,
+		...(request.units === undefined ? {} : { units: request.units }),
+	}}
 	oncancel={() => (request = null)}
 	onconfirm={(amountCents) => {
-		const kind = request;
+		const r = request;
 		request = null;
-		if (kind) void send(() => placeEntryRequest(saleId, item.id, kind, amountCents));
+		if (r) place(r.kind, amountCents, r.units);
 	}}
 />
