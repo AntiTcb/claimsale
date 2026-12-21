@@ -231,8 +231,8 @@ catalogs:
       specifier: 4.10.2
       version: 4.10.2
     fflate:
-      specifier: 0.8.3
-      version: 0.8.3
+      specifier: 0.8.4
+      version: 0.8.4
     oxfmt:
       specifier: 0.72.0
       version: 0.72.0
@@ -392,7 +392,7 @@ importers:
         version: 4.0.1
       fflate:
         specifier: 'catalog:'
-        version: 0.8.3
+        version: 0.8.4
       papaparse:
         specifier: 'catalog:'
         version: 5.7.1
@@ -2754,6 +2754,9 @@ packages:
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
 
@@ -5014,6 +5017,8 @@ snapshots:
 
   fflate@0.8.3: {}
 
+  fflate@0.8.4: {}
+
   flatted@3.4.4: {}
 
   fsevents@2.3.3:
@@ -5321,7 +5326,7 @@ snapshots:
 
   read-excel-file@9.3.17:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
       saxen: 11.2.0
       unzipper-esm: 0.13.3
       worker-f: 0.1.24
