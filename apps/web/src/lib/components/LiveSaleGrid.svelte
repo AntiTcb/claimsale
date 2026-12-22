@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { formatCents, type LiveSnapshot, type MyEntry, type SaleStatus } from "@claimsale/core";
+	import {
+		claimableUnits,
+		formatCents,
+		type LiveSnapshot,
+		type MyEntry,
+		type SaleStatus,
+	} from "@claimsale/core";
 	import { untrack } from "svelte";
 	import EntryDialog from "./EntryDialog.svelte";
 	import LiveFilters from "./LiveFilters.svelte";
@@ -95,6 +101,12 @@
 		units?: number;
 	} | null = $state(null);
 
+	/** How many units of an item the buyer could claim now; follows the live counts. */
+	function claimable(itemId: string): number {
+		const item = grid.items[itemId];
+		return item ? claimableUnits(item) : 1;
+	}
+
 	function countdown(ms: number): string {
 		const s = Math.max(0, Math.floor(ms / 1000));
 		const d = Math.floor(s / 86_400);
@@ -108,9 +120,11 @@
 	/**
 	 * @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off.
 	 * @spec SM-4.1-claim-units — "claim all" asks for that many units in one request.
+	 * @spec LIVE-claim-quantity — a buyer who could claim several units is asked how many, always.
 	 */
 	function ask(kind: "claim" | "offer", item: GridItem, units?: number) {
-		if (kind === "claim" && !confirmClaims) {
+		const pick = units === undefined && claimable(item.id) > 1;
+		if (kind === "claim" && !confirmClaims && !pick) {
 			void place(item.id, "claim", undefined, units);
 			return;
 		}
@@ -135,8 +149,13 @@
 		}
 	}
 
-	function place(itemId: string, kind: "claim" | "offer", amountCents?: number, units?: number) {
-		const what = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim";
+	function place(
+		itemId: string,
+		kind: "claim" | "offer",
+		amountCents?: number,
+		units?: number,
+		what: PendingRequest = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim",
+	) {
 		return send(itemId, what, () => placeEntryRequest(saleId, itemId, kind, amountCents, units));
 	}
 
@@ -190,7 +209,7 @@
 	{#if shown.length === 0}
 		<p class="text-zinc-600 dark:text-zinc-400">No items match these filters.</p>
 	{/if}
-	<ul class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+	<ul class="item-grid">
 		{#each shown as item (item.id)}
 			<li>
 				<LiveItemCard
@@ -233,12 +252,19 @@
 		kind: request.kind,
 		title: request.title,
 		priceCents: request.priceCents,
-		...(request.units === undefined ? {} : { units: request.units }),
+		...(request.units === undefined ? { maxUnits: claimable(request.itemId) } : { units: request.units }),
 	}}
 	oncancel={() => (request = null)}
-	onconfirm={(amountCents) => {
+	onconfirm={(amountCents, picked) => {
 		const r = request;
 		request = null;
-		if (r) void place(r.itemId, r.kind, amountCents, r.units);
+		if (r)
+			void place(
+				r.itemId,
+				r.kind,
+				amountCents,
+				r.units ?? picked,
+				r.units === undefined ? r.kind : undefined,
+			);
 	}}
 />

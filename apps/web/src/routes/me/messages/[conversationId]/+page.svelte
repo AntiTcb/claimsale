@@ -1,32 +1,13 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import ConversationThread from "#lib/components/ConversationThread.svelte";
 	import MessageComposer from "#lib/components/MessageComposer.svelte";
-	import MessageThread from "#lib/components/MessageThread.svelte";
-	import { watchConversation } from "#lib/messaging/live.ts";
-	import { parseThreadMessage, type ThreadMessage } from "#lib/messaging/thread.ts";
 	import type { PageProps } from "./$types";
 
 	let { data, form }: PageProps = $props();
 	const conversation = $derived(data.conversation);
-	let live = $state<ThreadMessage[]>([]);
-	const messages = $derived([
-		...conversation.messages,
-		...live.filter((m) => !conversation.messages.some((s) => s.id === m.id)),
-	]);
 	const other = $derived(conversation.side === "buyer" ? conversation.seller : conversation.buyer);
 	const cannotSend = $derived(conversation.side === "buyer" && conversation.blocked);
-
-	// New messages from the other side arrive through the conversation feed (see live.ts for the
-	// WebSocket seam). Restarted whenever the server data changes (after a send or a reload).
-	$effect(() => {
-		const id = conversation.id;
-		const newest = conversation.messages.at(-1)?.createdAt ?? 0;
-		live = [];
-		const feed = watchConversation<ThreadMessage>(id, newest, (fresh) => (live = [...live, ...fresh]), {
-			parse: parseThreadMessage,
-		});
-		return () => feed.stop();
-	});
 </script>
 
 <svelte:head>
@@ -47,14 +28,9 @@
 	{#if form && "error" in form && form.action !== "send"}
 		<p role="alert" class="mt-4 text-red-700 dark:text-red-400">{form.error}</p>
 	{/if}
-	{#if form?.action === "report" && "reported" in form}
-		<p role="status" class="mt-4 text-green-800 dark:text-green-300">
-			Thanks. An admin will review the report.
-		</p>
-	{/if}
 
 	<div class="mt-6">
-		<MessageThread {messages} />
+		<ConversationThread {conversation} report={form?.action === "report" ? form : null} />
 		<span id="latest"></span>
 	</div>
 

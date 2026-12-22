@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { displayAttributes, formatCents, gameBySlug } from "@claimsale/core";
 	import { invalidateAll } from "$app/navigation";
+	import ItemGallery from "#lib/components/ItemGallery.svelte";
 	import LiveItemPanel from "#lib/components/LiveItemPanel.svelte";
 	import { describeItem } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
@@ -31,26 +32,10 @@
 			>← {data.header.title}</a
 		>
 	</p>
-	<div class="mt-4 grid gap-8 md:grid-cols-2">
-		<div class="flex flex-col gap-3">
-			{#if data.photos.length === 0}
-				<div
-					class="flex aspect-square items-center justify-center rounded-lg bg-zinc-100 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
-				>
-					No photo yet
-				</div>
-			{/if}
-			{#each data.photos as photo, index (photo.id)}
-				<img
-					src={photo.url}
-					alt="Photo {index + 1} of {data.photos.length}: {item.title}"
-					width={photo.width ?? undefined}
-					height={photo.height ?? undefined}
-					class="w-full rounded-lg bg-zinc-100 object-contain dark:bg-zinc-900"
-					loading={index === 0 ? "eager" : "lazy"}
-				/>
-			{/each}
-		</div>
+	<div
+		class="mt-4 grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]"
+	>
+		<ItemGallery title={item.title} photos={data.photos} />
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">{item.title}</h1>
 			<p class="mt-1 text-zinc-600 dark:text-zinc-300">

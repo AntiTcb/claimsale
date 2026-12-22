@@ -1,7 +1,8 @@
 <script lang="ts">
 	import "../app.css";
 	import { onMount } from "svelte";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
+	import NavigationProgress from "#lib/components/NavigationProgress.svelte";
 	import SiteFooter from "#lib/components/SiteFooter.svelte";
 	import SiteHeader from "#lib/components/SiteHeader.svelte";
 	import { provideTimeZone } from "#lib/time-zone.svelte.ts";
@@ -20,6 +21,7 @@
 
 <div class="flex min-h-dvh flex-col bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
 	<SiteHeader user={data.user} unread={data.unreadNotifications} />
+	<NavigationProgress active={navigating.to !== null} />
 	<main class="flex-1">
 		{@render children()}
 	</main>

@@ -755,7 +755,7 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 ## 7. Routes / pages
 
 ```
-/                               landing page; "your sales" and "followed sellers"
+/                               landing page; "sales you have claims in", "your sales" and "followed sellers"
 /login, /signup                 sign-in
 /u/[handle]                     public profile: active sales, (later) feedback
 /s/[slug]                       sale page: header, terms, live item grid, filters

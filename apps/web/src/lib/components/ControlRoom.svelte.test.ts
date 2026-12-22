@@ -34,6 +34,21 @@ describe("Countdown", () => {
 		vi.advanceTimersByTime(46_000);
 		await expect.element(page.getByTestId("countdown")).toHaveTextContent("Window ended");
 	});
+
+	it("ticks every second when asked, even days out", async () => {
+		vi.useFakeTimers({ now: NOW, toFake: ["Date", "setInterval", "clearInterval"] });
+		await render(Countdown, {
+			deadline: NOW + 2 * 86_400_000,
+			serverNow: NOW,
+			label: "in",
+			endedLabel: "closing now",
+			seconds: true,
+		});
+		vi.advanceTimersByTime(1000);
+		await expect.element(page.getByTestId("countdown")).toHaveTextContent("in 1d 23h 59m 59s");
+		vi.advanceTimersByTime(1000);
+		await expect.element(page.getByTestId("countdown")).toHaveTextContent("in 1d 23h 59m 58s");
+	});
 });
 
 const record = {

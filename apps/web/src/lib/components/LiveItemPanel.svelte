@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		claimableUnits,
 		formatCents,
 		type ItemState,
 		type LiveSnapshot,
@@ -81,6 +82,8 @@
 					? ("enter" as const)
 					: ("sign_in" as const),
 	);
+	/** How many units the buyer could claim now; follows the live counts. */
+	const claimable = $derived(itemLive ? claimableUnits(itemLive) : 1);
 	const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 	let busy: PendingRequest | null = $state(null);
@@ -97,17 +100,23 @@
 		}
 	}
 
-	function place(kind: "claim" | "offer", amountCents?: number, units?: number) {
-		const what = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim";
+	function place(
+		kind: "claim" | "offer",
+		amountCents?: number,
+		units?: number,
+		what: PendingRequest = kind === "offer" ? "offer" : (units ?? 1) > 1 ? "claim_all" : "claim",
+	) {
 		void send(what, () => placeEntryRequest(saleId, item.id, kind, amountCents, units));
 	}
 
 	/**
 	 * @spec LIVE-claim-confirm — a claim is confirmed first unless the seller turned that off.
 	 * @spec SM-4.1-claim-units — "claim all" asks for that many units in one request.
+	 * @spec LIVE-claim-quantity — a buyer who could claim several units is asked how many, always.
 	 */
 	function ask(kind: "claim" | "offer", units?: number) {
-		if (kind === "claim" && !confirmClaims) place("claim", undefined, units);
+		const pick = units === undefined && claimable > 1;
+		if (kind === "claim" && !confirmClaims && !pick) place("claim", undefined, units);
 		else request = { kind, ...(units === undefined ? {} : { units }) };
 	}
 
@@ -170,12 +179,12 @@
 		kind: request.kind,
 		title: item.title,
 		priceCents: item.priceCents,
-		...(request.units === undefined ? {} : { units: request.units }),
+		...(request.units === undefined ? { maxUnits: claimable } : { units: request.units }),
 	}}
 	oncancel={() => (request = null)}
-	onconfirm={(amountCents) => {
+	onconfirm={(amountCents, picked) => {
 		const r = request;
 		request = null;
-		if (r) place(r.kind, amountCents, r.units);
+		if (r) place(r.kind, amountCents, r.units ?? picked, r.units === undefined ? r.kind : undefined);
 	}}
 />

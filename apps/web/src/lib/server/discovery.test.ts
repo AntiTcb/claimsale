@@ -1,13 +1,14 @@
 import { parseItemFilters } from "@claimsale/core";
 import { createDb, eq, type Db } from "@claimsale/db";
 import { catalogProducts, catalogSets } from "@claimsale/db/catalog";
-import { itemAttributes, itemImages, items, sales, users } from "@claimsale/db/schema";
+import { entries, itemAttributes, itemImages, items, sales, users } from "@claimsale/db/schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { addUser } from "../../../test/fixtures.ts";
 import {
 	gameFacets,
 	itemCountsByGame,
+	listClaimedSales,
 	listGameItems,
 	listSales,
 	search,
@@ -255,5 +256,51 @@ describe("discovery", () => {
 				setName: "Obsidian Flames",
 			}),
 		]);
+	});
+});
+
+const enter = (
+	id: string,
+	itemId: string,
+	userId: string,
+	status: "won" | "open" | "countered" | "declined",
+) =>
+	db.insert(entries).values({ id, itemId, userId, kind: "claim", amountCents: 1000, status, createdAt: 1 });
+
+describe("listClaimedSales", () => {
+	it("[HOME-claimed-sales] lists the live sales a buyer has standing entries in, soonest to close first", async () => {
+		await addSale("last", { closesAt: 30 * HOUR });
+		await addSale("first", { visibility: "private", closesAt: 15 * HOUR });
+		await addSale("finished", { status: "closed" });
+		await addSale("lost");
+		await addSale("other");
+		for (const sale of ["last", "first", "finished", "lost", "other"]) await addItem(`${sale}-1`, sale);
+		await addItem("last-2", "last");
+		await enter("e1", "last-1", "brock", "won");
+		await enter("e2", "last-1", "brock", "won");
+		await enter("e3", "last-2", "brock", "open");
+		await enter("e4", "first-1", "brock", "countered");
+		await enter("e5", "finished-1", "brock", "won");
+		await enter("e6", "lost-1", "brock", "declined");
+		await enter("e7", "other-1", "misty", "won");
+
+		const list = await listClaimedSales(db, "brock");
+		expect(list.map((s) => [s.id, s.won, s.waiting])).toEqual([
+			["first", 0, 1],
+			["last", 2, 1],
+		]);
+		expect(list[1]).toMatchObject({ slug: "last", itemCount: 2, sellerHandle: "misty" });
+		expect(await listClaimedSales(db, "nobody")).toEqual([]);
+	});
+
+	it("[HOME-claimed-sales] leaves out a banned seller's sales", async () => {
+		await addSale("a");
+		await addItem("a-1", "a");
+		await enter("e1", "a-1", "brock", "won");
+		await db
+			.update(users)
+			.set({ bannedAt: new Date(1) })
+			.where(eq(users.id, "misty"));
+		expect(await listClaimedSales(db, "brock")).toEqual([]);
 	});
 });

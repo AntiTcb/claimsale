@@ -115,10 +115,7 @@
 					No {data.game.name} listings match. Live and upcoming public sales show here.
 				</p>
 			{:else}
-				<ul
-					class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-					data-testid="game-items"
-				>
+				<ul class="item-grid" data-testid="game-items">
 					{#each data.items as item (item.id)}
 						<li>
 							<ItemCard

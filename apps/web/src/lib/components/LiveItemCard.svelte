@@ -3,6 +3,7 @@
 	import { describeItem } from "#lib/listing-input.ts";
 	import type { EntryAction, PendingRequest } from "#lib/live/state.ts";
 	import EntryControls from "./EntryControls.svelte";
+	import ItemPhoto from "./ItemPhoto.svelte";
 
 	/**
 	 * One item in the live grid (/s/[slug], WS-H): the item, its public counts, the offer
@@ -82,20 +83,7 @@
 	data-item-id={live?.id}
 >
 	<a {href} class="block" tabindex="-1" aria-hidden="true">
-		{#if photoUrl}
-			<img
-				src={photoUrl}
-				alt=""
-				class="aspect-square w-full bg-zinc-100 object-cover dark:bg-zinc-900"
-				loading="lazy"
-			/>
-		{:else}
-			<div
-				class="flex aspect-square w-full items-center justify-center bg-zinc-100 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400"
-			>
-				No photo yet
-			</div>
-		{/if}
+		<ItemPhoto {photoUrl} />
 	</a>
 	{#if chip}
 		<p

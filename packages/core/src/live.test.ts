@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_CLAIM_UNITS } from "./item.ts";
 import { claimableUnits, liveItem, runningTotal, type LiveViewer } from "./live.ts";
 import { makeEntry, makeItem, T0 } from "./testing.ts";
 
@@ -36,6 +37,11 @@ describe("claimableUnits", () => {
 		expect(claimableUnits(liveItem(item, 1, "live", "blind", ann))).toBe(2);
 		expect(claimableUnits(liveItem(item, 1, "live", "blind", bob))).toBe(3);
 		expect(liveItem(item, 1, "live", "blind", bob).perBuyerLimit).toBe(3);
+	});
+
+	it("[SM-4.1-claim-units] never offers more than one request may claim (regression: the claim was refused)", () => {
+		const bulk = makeItem({ quantity: 80, perBuyerLimit: 80 });
+		expect(claimableUnits(liveItem(bulk, 1, "live", "blind", ann))).toBe(MAX_CLAIM_UNITS);
 	});
 
 	it("[SM-4.1-claim-units] offers nothing while the buyer has a pending entry or the item isn't available", () => {

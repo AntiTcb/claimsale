@@ -4,12 +4,21 @@
 
 	/**
 	 * Confirms a claim ("Claims are binding. Claim for $40?", PLAN §3) or takes an offer's
-	 * amount. A modal <dialog>: focus moves into it and Escape cancels.
+	 * amount. When the buyer could claim several units, it asks how many. A modal <dialog>: focus moves into it and Escape cancels.
 	 */
 	interface Props {
 		/** What's being confirmed; null closes the dialog. */
-		request: { kind: "claim" | "offer"; title: string; priceCents: number; units?: number } | null;
-		onconfirm: (amountCents?: number) => void;
+		request: {
+			kind: "claim" | "offer";
+			title: string;
+			priceCents: number;
+			/** A claim for this many units ("claim all"). */
+			units?: number;
+			/** Without `units`: how many the buyer could claim now; above 1, they pick. */
+			maxUnits?: number;
+		} | null;
+		/** An offer's amount, or the number of units picked for a claim. */
+		onconfirm: (amountCents?: number, units?: number) => void;
 		oncancel: () => void;
 	}
 
@@ -18,12 +27,24 @@
 	let dialog: HTMLDialogElement | undefined = $state();
 	let amount = $state("");
 	let error = $state("");
+	/** The number input's value; null while it's empty. */
+	let picked: number | null = $state(1);
+
+	const max = $derived(
+		request?.kind === "claim" && request.units === undefined ? (request.maxUnits ?? 1) : 1,
+	);
+	const picking = $derived(max > 1);
+	const units = $derived(picking ? picked : (request?.units ?? 1));
+	const valid = $derived(units !== null && Number.isInteger(units) && units >= 1);
+
+	const step = (by: number) => (picked = Math.min(max, Math.max(1, Math.trunc(picked ?? 1) + by)));
 
 	$effect(() => {
 		if (!dialog) return;
 		if (request && !dialog.open) {
 			amount = "";
 			error = "";
+			picked = 1;
 			dialog.showModal();
 		} else if (!request && dialog.open) {
 			dialog.close();
@@ -34,7 +55,9 @@
 		event.preventDefault();
 		if (!request) return;
 		if (request.kind === "claim") {
-			onconfirm();
+			// The input's own min, max and step have been checked by the browser.
+			if (picking) onconfirm(undefined, picked ?? 1);
+			else onconfirm();
 			return;
 		}
 		const cents = parseDollars(amount);
@@ -44,6 +67,9 @@
 		}
 		onconfirm(cents);
 	}
+
+	const stepper =
+		"inline-flex size-10 items-center justify-center rounded-md border border-zinc-300 text-lg hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800";
 </script>
 
 <dialog
@@ -58,7 +84,47 @@
 	{#if request}
 		<form class="flex flex-col gap-3 p-5" onsubmit={submit}>
 			{#if request.kind === "claim"}
-				{#if (request.units ?? 1) > 1}
+				{#if picking}
+					<h2 id="entry-dialog-title" class="text-lg font-semibold">Claim {request.title}?</h2>
+					<div class="flex flex-col gap-1">
+						<label for="entry-dialog-units" class="text-sm font-medium"
+							>How many would you like to claim?</label
+						>
+						<div class="flex items-center gap-2">
+							<button
+								type="button"
+								class={stepper}
+								aria-label="One fewer"
+								disabled={(picked ?? 1) <= 1}
+								onclick={() => step(-1)}>−</button
+							>
+							<input
+								id="entry-dialog-units"
+								type="number"
+								inputmode="numeric"
+								min="1"
+								{max}
+								step="1"
+								required
+								autocomplete="off"
+								bind:value={picked}
+								aria-describedby="entry-dialog-max"
+								class="w-20 rounded-md border border-zinc-300 px-3 py-2 text-center dark:border-zinc-700 dark:bg-zinc-950"
+							/>
+							<button
+								type="button"
+								class={stepper}
+								aria-label="One more"
+								disabled={(picked ?? 1) >= max}
+								onclick={() => step(1)}>+</button
+							>
+							<span id="entry-dialog-max" class="text-sm text-zinc-600 dark:text-zinc-400"
+								>You can claim up to {max}.</span
+							>
+						</div>
+					</div>
+					<p class="text-sm">Claims are binding. {formatCents(request.priceCents)} each.</p>
+				{:else if (request.units ?? 1) > 1}
 					<h2 id="entry-dialog-title" class="text-lg font-semibold">
 						Claim all {request.units} of {request.title}?
 					</h2>
@@ -102,9 +168,11 @@
 					class="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
 					>{request.kind === "offer"
 						? "Send offer"
-						: (request.units ?? 1) > 1
-							? `Claim ${request.units} for ${formatCents(request.priceCents * (request.units ?? 1))}`
-							: `Claim for ${formatCents(request.priceCents)}`}</button
+						: !valid || units === null
+							? "Claim"
+							: units > 1
+								? `Claim ${units} for ${formatCents(request.priceCents * units)}`
+								: `Claim for ${formatCents(request.priceCents)}`}</button
 				>
 			</div>
 		</form>

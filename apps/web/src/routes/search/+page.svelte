@@ -69,10 +69,7 @@
 
 	{#if r.items.length > 0}
 		<h2 class="mt-8 text-lg font-semibold">Items</h2>
-		<ul
-			class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-			data-testid="item-results"
-		>
+		<ul class="mt-3 item-grid" data-testid="item-results">
 			{#each r.items as item (item.id)}
 				<li>
 					<ItemCard

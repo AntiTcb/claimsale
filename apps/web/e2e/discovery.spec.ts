@@ -70,7 +70,9 @@ test.describe("discovery", () => {
 		await waitForRouter(buyer);
 		await buyer.getByRole("button", { name: /^Follow/ }).click();
 		await expect(buyer.getByRole("button", { name: /^Unfollow/ })).toBeVisible();
-		await buyer.locator("summary", { hasText: "Report this sale" }).click();
+		await buyer.getByRole("button", { name: "Report this sale" }).click();
+		await expect(buyer.getByRole("dialog", { name: "Report this sale" })).toBeVisible();
+		await expectAccessibleOn(buyer);
 		await buyer.getByLabel("Reason").selectOption({ label: "Counterfeit, proxy or replica" });
 		await buyer.getByLabel("Details (optional)").fill("Looks like a proxy");
 		await buyer.getByRole("button", { name: "Send report" }).click();

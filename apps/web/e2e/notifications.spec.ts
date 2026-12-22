@@ -70,11 +70,19 @@ test.describe("notifications and messaging", () => {
 		await expect(buyerPage.getByRole("link", { name: "Notifications", exact: true })).toBeVisible();
 
 		// Messaging (D18): the buyer asks before claiming; a payment handle gets the warning.
+		await waitForRouter(buyerPage);
 		await buyerPage.getByRole("link", { name: "Message the seller" }).click();
+		const modal = buyerPage.getByRole("dialog", { name: /^Message / });
+		await modal.getByRole("button", { name: "Send" }).click();
+		await expect(modal.getByRole("alert")).toBeVisible();
 		await buyerPage.getByLabel("Message", { exact: true }).fill("Can I see the back? I can pay F&F.");
-		await expect(buyerPage.getByRole("note")).toContainText("Payments belong on the invoice");
-		await buyerPage.getByRole("button", { name: "Send" }).click();
-		await expect(buyerPage).toHaveURL(/\/me\/messages\/[^/]+$/);
+		await expect(modal.getByRole("note")).toContainText("Payments belong on the invoice");
+		await modal.getByRole("button", { name: "Send" }).click();
+		// The conversation goes on in the modal: the buyer never leaves the sale.
+		await expect(modal.getByTestId("message")).toHaveCount(1);
+		await expect(modal.getByLabel("Message", { exact: true })).toHaveValue("");
+		await expect(buyerPage).toHaveURL(new RegExp(`${salePath}$`));
+		await expectAccessibleOn(buyerPage);
 		await expect(buyerPage.getByText("Can I see the back? I can pay F&F.")).toBeVisible();
 		await expect(buyerPage.getByRole("note")).toContainText("paying outside the invoice");
 
@@ -83,6 +91,18 @@ test.describe("notifications and messaging", () => {
 		await page.getByRole("link", { name: new RegExp(buyer.displayName) }).click();
 		await expect(page.getByText("Can I see the back? I can pay F&F.")).toBeVisible();
 		await expectAccessible();
+
+		// Reporting a message happens in a modal, which says how it went (MSG-report).
+		await waitForRouter(page);
+		await page.getByRole("button", { name: /^Report this message/ }).click();
+		const report = page.getByRole("dialog", { name: /^Report this message/ });
+		await report.getByLabel("Reason").selectOption({ label: "Asks to pay outside the invoice" });
+		await expectAccessible();
+		await report.getByRole("button", { name: "Send report" }).click();
+		await expect(report.getByRole("status")).toContainText("An admin will look at it");
+		await report.getByRole("button", { name: "Close" }).click();
+		await expect(report).toBeHidden();
+
 		await page.getByLabel(`Message ${buyer.displayName}`).fill("Sure, photo coming up.");
 		await page.getByRole("button", { name: "Send" }).click();
 		await expect(page.getByText("Sure, photo coming up.")).toBeVisible();

@@ -1,15 +1,17 @@
 <script lang="ts">
-	import { REPORT_REASON_LABELS, REPORT_REASONS } from "@claimsale/core";
-	import type { ThreadMessage } from "#lib/messaging/thread.ts";
+	import type { MessageReportResult, ThreadMessage } from "#lib/messaging/thread.ts";
 	import { useDates } from "#lib/time-zone.svelte.ts";
+	import ReportButton from "./ReportButton.svelte";
 
 	interface Props {
 		messages: readonly ThreadMessage[];
-		/** Show report forms on the other side's messages. */
+		/** Offer to report the other side's messages. */
 		canReport?: boolean;
+		/** What came of the last report sent from this page. */
+		report?: MessageReportResult | null;
 	}
 
-	let { messages, canReport = true }: Props = $props();
+	let { messages, canReport = true, report = null }: Props = $props();
 	const dates = useDates();
 
 	const when = (at: number) => dates(at, "relative");
@@ -56,38 +58,14 @@
 					</p>
 				{/if}
 				{#if canReport && !message.mine}
-					<details class="mt-1 text-sm">
-						<summary class="cursor-pointer text-zinc-600 underline dark:text-zinc-400"
-							>Report<span class="sr-only"> this message from {message.senderName}</span></summary
-						>
-						<form method="POST" action="?/report" class="mt-2 flex flex-col gap-2">
-							<input type="hidden" name="messageId" value={message.id} />
-							<label class="flex flex-col gap-1">
-								<span>Reason</span>
-								<select
-									name="reason"
-									required
-									class="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-								>
-									{#each REPORT_REASONS as reason (reason)}
-										<option value={reason}>{REPORT_REASON_LABELS[reason]}</option>
-									{/each}
-								</select>
-							</label>
-							<label class="flex flex-col gap-1">
-								<span>Details (optional)</span>
-								<textarea
-									name="details"
-									rows="2"
-									maxlength="1000"
-									class="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-								></textarea>
-							</label>
-							<button type="submit" class="self-start rounded border border-zinc-400 px-2 py-1"
-								>Send report</button
-							>
-						</form>
-					</details>
+					<div class="mt-1 text-zinc-600 dark:text-zinc-400">
+						<ReportButton
+							kind="message"
+							what="this message from {message.senderName}"
+							messageId={message.id}
+							result={report?.messageId === message.id ? report : null}
+						/>
+					</div>
 				{/if}
 			</li>
 		{/each}
