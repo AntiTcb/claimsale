@@ -28,14 +28,9 @@
 	{#if form && "error" in form && form.action !== "send"}
 		<p role="alert" class="mt-4 text-red-700 dark:text-red-400">{form.error}</p>
 	{/if}
-	{#if form?.action === "report" && "reported" in form}
-		<p role="status" class="mt-4 text-green-800 dark:text-green-300">
-			Thanks. An admin will review the report.
-		</p>
-	{/if}
 
 	<div class="mt-6">
-		<ConversationThread {conversation} />
+		<ConversationThread {conversation} report={form?.action === "report" ? form : null} />
 		<span id="latest"></span>
 	</div>
 

@@ -94,16 +94,25 @@ describe("MessageThread", () => {
 	});
 
 	it("[MSG-report] offers a report form on the other side's messages only", async () => {
-		const { container } = await render(MessageThread, {
+		await render(MessageThread, {
 			messages: [message({ id: "a" }), message({ id: "b", mine: true, body: "mine" })],
 		});
-		const summaries = container.querySelectorAll("summary");
-		expect(summaries).toHaveLength(1);
-		summaries[0]!.click();
+		// Only one message can be reported, or this click would be ambiguous.
+		await page.getByRole("button", { name: "Report this message from Brock" }).click();
+		await expect.element(page.getByRole("dialog", { name: "Report this message from Brock" })).toBeVisible();
 		await expect.element(page.getByRole("combobox", { name: "Reason" })).toBeVisible();
 		const form = page.getByRole("button", { name: "Send report" }).element().closest("form")!;
 		expect(form.getAttribute("action")).toBe("?/report");
 		expect(form.querySelector<HTMLInputElement>('input[name="messageId"]')?.value).toBe("a");
+	});
+
+	it("[MSG-report] shows the outcome in the reported message's modal, not the others'", async () => {
+		const messages = [message({ id: "a" }), message({ id: "b" })];
+		const view = await render(MessageThread, { messages, report: { messageId: "b", reported: true } });
+		await expect.element(page.getByRole("dialog")).toHaveLength(1);
+		await expect.element(page.getByRole("status")).toHaveTextContent("Thanks. An admin will look at it.");
+		await view.rerender({ report: { messageId: "b", reportError: "You already reported this message" } });
+		await expect.element(page.getByRole("alert")).toHaveTextContent("You already reported this message");
 	});
 
 	it("shows message photos with alt text", async () => {

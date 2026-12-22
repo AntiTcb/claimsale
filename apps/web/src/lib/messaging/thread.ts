@@ -14,6 +14,13 @@ export interface ThreadMessage {
 	}>;
 }
 
+/** The outcome of reporting one message (MSG-report), shown in that message's modal. */
+export interface MessageReportResult {
+	readonly messageId: string;
+	readonly reported?: boolean;
+	readonly reportError?: string;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 

@@ -61,15 +61,17 @@ export const actions: Actions = {
 	report: async (event) => {
 		const { user, conversation } = await conversationFor(event);
 		const data = await event.request.formData();
+		const messageId = field(data, "messageId");
 		const reported = await reportMessage(
 			db(),
 			conversation,
 			user.id,
-			{ messageId: field(data, "messageId"), reason: field(data, "reason"), details: field(data, "details") },
+			{ messageId, reason: field(data, "reason"), details: field(data, "details") },
 			Date.now(),
 		);
-		if (!reported.ok) return fail(400, { action: "report" as const, error: reported.error.message });
-		return { action: "report" as const, reported: true };
+		if (!reported.ok)
+			return fail(400, { action: "report" as const, messageId, reportError: reported.error.message });
+		return { action: "report" as const, messageId, reported: true };
 	},
 
 	/** @spec MSG-block */

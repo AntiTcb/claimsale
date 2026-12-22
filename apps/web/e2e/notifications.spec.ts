@@ -91,6 +91,18 @@ test.describe("notifications and messaging", () => {
 		await page.getByRole("link", { name: new RegExp(buyer.displayName) }).click();
 		await expect(page.getByText("Can I see the back? I can pay F&F.")).toBeVisible();
 		await expectAccessible();
+
+		// Reporting a message happens in a modal, which says how it went (MSG-report).
+		await waitForRouter(page);
+		await page.getByRole("button", { name: /^Report this message/ }).click();
+		const report = page.getByRole("dialog", { name: /^Report this message/ });
+		await report.getByLabel("Reason").selectOption({ label: "Asks to pay outside the invoice" });
+		await expectAccessible();
+		await report.getByRole("button", { name: "Send report" }).click();
+		await expect(report.getByRole("status")).toContainText("An admin will look at it");
+		await report.getByRole("button", { name: "Close" }).click();
+		await expect(report).toBeHidden();
+
 		await page.getByLabel(`Message ${buyer.displayName}`).fill("Sure, photo coming up.");
 		await page.getByRole("button", { name: "Send" }).click();
 		await expect(page.getByText("Sure, photo coming up.")).toBeVisible();

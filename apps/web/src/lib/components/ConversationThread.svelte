@@ -1,17 +1,18 @@
 <script lang="ts">
 	import { watchConversation } from "#lib/messaging/live.ts";
-	import { parseThreadMessage, type ThreadMessage } from "#lib/messaging/thread.ts";
+	import { parseThreadMessage, type MessageReportResult, type ThreadMessage } from "#lib/messaging/thread.ts";
 	import MessageThread from "./MessageThread.svelte";
 
 	/** A conversation's messages, kept current while shown: the thread page and the sale page's modal. */
 	interface Props {
 		conversation: { readonly id: string; readonly messages: readonly ThreadMessage[] };
 		canReport?: boolean;
+		report?: MessageReportResult | null;
 		/** Called with the number of messages shown, after they render. */
 		onrendered?: (count: number) => void;
 	}
 
-	let { conversation, canReport = true, onrendered }: Props = $props();
+	let { conversation, canReport = true, report = null, onrendered }: Props = $props();
 	let live = $state<ThreadMessage[]>([]);
 	const messages = $derived([
 		...conversation.messages,
@@ -33,4 +34,4 @@
 	$effect(() => onrendered?.(messages.length));
 </script>
 
-<MessageThread {messages} {canReport} />
+<MessageThread {messages} {canReport} {report} />
