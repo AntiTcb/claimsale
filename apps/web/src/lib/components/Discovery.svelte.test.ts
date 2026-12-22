@@ -18,11 +18,13 @@ describe("SaleCard", () => {
 			sellerName: "Misty",
 			itemCount: 1,
 			imageId: "img-1",
+			note: "2 won · 1 waiting",
 		});
 		const link = page.getByRole("link", { name: /Weekend YGO/ });
 		await expect.element(link).toHaveAttribute("href", "/s/weekend-ygo");
 		await expect.element(page.getByText("@misty · 1 item")).toBeVisible();
 		await expect.element(page.getByText("Live")).toBeVisible();
+		await expect.element(page.getByText("2 won · 1 waiting")).toBeVisible();
 	});
 });
 
@@ -111,12 +113,23 @@ describe("ReportButton", () => {
 			signedIn: true,
 			next: "/u/misty",
 		});
-		await userEvent.click(page.getByText("Report @misty"));
+		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+		await userEvent.click(page.getByRole("button", { name: "Report @misty" }));
+		await expect.element(page.getByRole("dialog", { name: "Report @misty" })).toBeVisible();
 		const form = container.querySelector("form")!;
 		expect(form.getAttribute("action")).toBe("?/report");
 		const options = [...container.querySelectorAll("option")].map((o) => o.value);
 		expect(options).toContain("harassment");
 		expect(options).not.toContain("stolen_photo");
+
+		// Closing keeps what was typed.
+		await page.getByLabelText("Details (optional)").fill("Rude");
+		await userEvent.keyboard("{Escape}");
+		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+		await userEvent.click(page.getByRole("button", { name: "Report @misty" }));
+		await expect.element(page.getByLabelText("Details (optional)")).toHaveValue("Rude");
+		await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+		await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 	});
 
 	it("stays open to thank the reporter (regression: the box closed and hid it)", async () => {

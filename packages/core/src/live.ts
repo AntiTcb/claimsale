@@ -3,6 +3,7 @@ import {
 	compareRank,
 	deriveItemState,
 	freeUnits,
+	MAX_CLAIM_UNITS,
 	unitsHeld,
 	type EndedReason,
 	type EntryKind,
@@ -155,7 +156,7 @@ export function liveItem(
 
 /**
  * How many units the viewer could claim at once right now ("claim all"): the free units,
- * capped by what their per-buyer limit leaves (D12); 0 while they have a pending entry
+ * capped by what their per-buyer limit leaves (D12) and by what one request may ask for; 0 while they have a pending entry
  * (SM-4.1-one-open-entry) or while the seller is deciding (claims wouldn't win outright).
  *
  * @spec SM-4.1-claim-units
@@ -166,7 +167,7 @@ export function claimableUnits(
 	if (item.state !== "available") return 0;
 	if (item.mine.some((e) => e.status === "open" || e.status === "countered")) return 0;
 	const held = item.mine.filter((e) => holdsUnit(e.status)).length;
-	return Math.max(0, Math.min(item.freeUnits, item.perBuyerLimit - held));
+	return Math.max(0, Math.min(item.freeUnits, item.perBuyerLimit - held, MAX_CLAIM_UNITS));
 }
 
 /**

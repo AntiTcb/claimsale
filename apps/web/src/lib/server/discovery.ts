@@ -99,6 +99,34 @@ export async function listSales(
 	return rows.map(toSaleCard);
 }
 
+/** A live sale the viewer has entries in, with how many units they won and entries that wait. */
+export interface ClaimedSaleCard extends SaleCard {
+	readonly won: number;
+	readonly waiting: number;
+}
+
+/**
+ * The live sales a buyer has a standing claim or offer in, closing soonest first (the landing
+ * page). Unlike discovery, unlisted and private sales are included: it's the buyer's own list,
+ * and the sale page still checks access.
+ *
+ * @spec HOME-claimed-sales
+ */
+export async function listClaimedSales(db: Db, buyerId: string, limit = 12): Promise<ClaimedSaleCard[]> {
+	const rows = await db.all<SaleRow & { won: number; waiting: number }>(
+		sql`SELECT ${SALE_COLUMNS}, mine.won, mine.waiting
+			FROM (SELECT ei.sale_id, sum(e.status IN ('won', 'fulfilled')) AS won,
+					sum(e.status IN ('open', 'countered')) AS waiting
+				FROM entries e JOIN items ei ON ei.id = e.item_id
+				WHERE e.user_id = ${buyerId} AND e.status IN ('won', 'fulfilled', 'open', 'countered')
+				GROUP BY ei.sale_id) mine
+			JOIN sales s ON s.id = mine.sale_id JOIN users u ON u.id = s.seller_id
+			WHERE s.status = 'live' AND u.banned_at IS NULL
+			ORDER BY s.closes_at IS NULL, s.closes_at, s.id LIMIT ${limit}`,
+	);
+	return rows.map((r) => ({ ...toSaleCard(r), won: r.won, waiting: r.waiting }));
+}
+
 /** An item as game pages, search and "who has this card?" show it: buyer-facing fields only. */
 export interface ItemCard {
 	readonly id: string;

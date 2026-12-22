@@ -287,6 +287,46 @@ describe("LiveSaleGrid", () => {
 		await expect.element(page.getByRole("button", { name: /Claim/ })).not.toBeInTheDocument();
 	});
 
+	it("[LIVE-claim-quantity] [SM-4.1-claim-units] asks how many when several are left, even with confirmation off", async () => {
+		const many = { ...card, id: "i3", title: "Booster", quantity: 4, priceCents: 75 };
+		const fresh = live({ id: "i3", quantity: 4, freeUnits: 4, perBuyerLimit: 3 });
+		await render(
+			LiveSaleGrid,
+			props({ confirmClaims: false, items: [many], live: snapshot({ items: [fresh] }) }),
+		);
+		const s = await socket();
+
+		await page.getByRole("button", { name: "Claim Booster" }).click();
+		const units = page.getByRole("spinbutton", { name: "How many would you like to claim?" });
+		await expect.element(units).toHaveValue(1);
+		await expect.element(page.getByText("You can claim up to 3.")).toBeVisible();
+		await expect.element(page.getByRole("button", { name: "One fewer" })).toBeDisabled();
+		expect(fetchMock).not.toHaveBeenCalled();
+
+		// More than the limit isn't sent.
+		await units.fill("9");
+		await page.getByRole("button", { name: /^Claim 9/ }).click();
+		expect(fetchMock).not.toHaveBeenCalled();
+
+		// Someone else takes one while the buyer is deciding.
+		s.emit({
+			type: "items",
+			items: [live({ id: "i3", version: 2, quantity: 4, freeUnits: 2, perBuyerLimit: 3 })],
+		});
+		await expect.element(page.getByText("You can claim up to 2.")).toBeVisible();
+		await units.fill("1");
+		await page.getByRole("button", { name: "One more" }).click();
+		await expect.element(page.getByRole("button", { name: "One more" })).toBeDisabled();
+		await page.getByRole("button", { name: "Claim 2 for $1.50" }).click();
+		await expect.poll(() => fetchMock.mock.calls.length).toBe(1);
+		const init = fetchMock.mock.calls[0]![1];
+		expect(typeof init?.body === "string" && JSON.parse(init.body)).toEqual({
+			itemId: "i3",
+			kind: "claim",
+			units: 2,
+		});
+	});
+
 	it("shows a spinner on the claim button while the claim is on its way", async () => {
 		const answer = Promise.withResolvers<Response>();
 		fetchMock.mockImplementation(() => answer.promise);
@@ -536,6 +576,22 @@ describe("LiveItemPanel", () => {
 			...snapshot({ items: [live({ id: "i1", version: 3 }), live({ id: "i9" })] }),
 		});
 		expect(refresh).not.toHaveBeenCalled();
+	});
+
+	it("[LIVE-claim-quantity] asks how many on the item page too", async () => {
+		const several = live({ id: "i1", quantity: 3, freeUnits: 3, perBuyerLimit: 3 });
+		await render(LiveItemPanel, props({ live: snapshot({ items: [several] }) }));
+		await expect.element(page.getByTestId("connection")).toHaveTextContent("Live");
+		await page.getByRole("button", { name: "Claim Charizard" }).click();
+		await page.getByRole("button", { name: "One more" }).click();
+		await page.getByRole("button", { name: "Claim 2 for $80.00" }).click();
+		await expect.poll(() => fetchMock.mock.calls.length).toBe(1);
+		const init = fetchMock.mock.calls[0]![1];
+		expect(typeof init?.body === "string" && JSON.parse(init.body)).toEqual({
+			itemId: "i1",
+			kind: "claim",
+			units: 2,
+		});
 	});
 
 	it("shows visitors a sign-in link and the seller nothing to press", async () => {

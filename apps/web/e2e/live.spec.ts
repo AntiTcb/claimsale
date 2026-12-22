@@ -94,6 +94,21 @@ test.describe("the live grid", () => {
 		}
 		await expect(page.getByRole("button", { name: /Claim/ })).toHaveCount(0);
 
+		// Each finds the sale on their home page, with where they stand (HOME-claimed-sales).
+		for (const [buyer, standing] of [
+			[winner, "1 won"],
+			[backup, "1 waiting"],
+		] as const) {
+			await expect(async () => {
+				await buyer.goto("/");
+				await expect(buyer.getByTestId("claimed-sales")).toContainText(standing, { timeout: 1000 });
+			}).toPass();
+			await buyer.goto(salePath);
+		}
+
+		// The close time counts down.
+		await expect(backup.getByTestId("countdown")).toHaveText(/^in (\d+[dhms] ?)+$/);
+
 		// A reload shows the same from the server's snapshot.
 		await backup.reload();
 		await expect(backup.getByTestId("my-position")).toHaveText("Backup #1");

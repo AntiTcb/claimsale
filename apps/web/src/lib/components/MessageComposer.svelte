@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { hasPaymentHandle, MESSAGE_MAX_ATTACHMENTS, MESSAGE_MAX_LENGTH } from "@claimsale/core";
+	import { enhance, type SubmitFunction } from "$app/forms";
 	import { PhotoError, preparePhoto } from "#lib/images/resize.ts";
 
 	interface Props {
@@ -10,15 +11,28 @@
 		value?: string;
 		disabled?: boolean;
 		label?: string;
+		/** Sends in place (`use:enhance`) instead of loading the action's page. */
+		submit?: SubmitFunction | undefined;
+		/** A send is on its way. */
+		pending?: boolean;
 	}
 
-	let { action, error, value = "", disabled = false, label = "Message" }: Props = $props();
+	let {
+		action,
+		error,
+		value = "",
+		disabled = false,
+		label = "Message",
+		submit,
+		pending = false,
+	}: Props = $props();
 	let text = $state("");
 	$effect.pre(() => {
 		text = value;
 	});
 	// MSG-payment-warning: warn the writer too, before they send.
 	const warn = $derived(hasPaymentHandle(text));
+	const enhanced = (form: HTMLFormElement) => (submit ? enhance(form, submit) : undefined);
 	let preparing = $state(false);
 	let photoError = $state<string | null>(null);
 
@@ -50,7 +64,7 @@
 	}
 </script>
 
-<form method="POST" {action} enctype="multipart/form-data" class="flex flex-col gap-2">
+<form method="POST" {action} enctype="multipart/form-data" use:enhanced class="flex flex-col gap-2">
 	<label for="message-body" class="font-medium">{label}</label>
 	<textarea
 		id="message-body"
@@ -69,7 +83,15 @@
 	{/if}
 	<label class="text-sm">
 		<span class="block">Photos (optional, up to {MESSAGE_MAX_ATTACHMENTS})</span>
-		<input type="file" name="photos" accept="image/*" multiple {disabled} onchange={prepare} class="mt-1" />
+		<input
+			type="file"
+			name="photos"
+			accept="image/*"
+			multiple
+			{disabled}
+			onchange={prepare}
+			class="mt-1 block w-full file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-zinc-300 file:bg-transparent file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-zinc-100 dark:file:border-zinc-700 dark:hover:file:bg-zinc-800"
+		/>
 	</label>
 	{#if photoError}<p role="alert" class="text-sm text-red-700 dark:text-red-400">{photoError}</p>{/if}
 	{#if error}<p id="message-error" role="alert" class="text-sm text-red-700 dark:text-red-400">
@@ -77,8 +99,8 @@
 		</p>{/if}
 	<button
 		type="submit"
-		disabled={disabled || preparing}
+		disabled={disabled || preparing || pending}
 		class="self-start rounded-md bg-zinc-900 px-3 py-1.5 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-		>{preparing ? "Preparing photos…" : "Send"}</button
+		>{preparing ? "Preparing photos…" : pending ? "Sending…" : "Send"}</button
 	>
 </form>

@@ -136,13 +136,20 @@ export function describeRecord(record: BuyerReputation): string {
 	return parts.join(" · ");
 }
 
-/** "2h 15m", "3d 4h", "45s": the time left on a countdown. */
-export function formatRemaining(ms: Millis): string {
+/**
+ * "2h 15m", "3d 4h", "45s": the time left on a countdown. With `seconds`, every unit down to
+ * the second ("3d 4h 0m 12s").
+ */
+export function formatRemaining(ms: Millis, seconds = false): string {
 	if (ms <= 0) return "0s";
 	const s = Math.floor(ms / 1000);
 	const d = Math.floor(s / 86_400);
 	const h = Math.floor((s % 86_400) / 3600);
 	const m = Math.floor((s % 3600) / 60);
+	if (seconds) {
+		const units = [`${d}d`, `${h}h`, `${m}m`, `${s % 60}s`];
+		return units.slice(d > 0 ? 0 : h > 0 ? 1 : m > 0 ? 2 : 3).join(" ");
+	}
 	if (d > 0) return `${d}d ${h}h`;
 	if (h > 0) return `${h}h ${m}m`;
 	if (m > 0) return `${m}m`;

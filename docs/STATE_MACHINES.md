@@ -132,7 +132,7 @@ place(item, buyer, kind, amount):
       notify the seller
 ```
 
-**Claim all (D12).** A buyer may ask for several units of an item at once, up to the
+**Claiming several units (D12).** A buyer may pick a number of units of an item, or claim all, up to the
 free units and their per-buyer limit. The engine places the claims one by one in the same
 transaction: the first claim's answer stands (a "no" is returned as is), and after it,
 claiming stops at the first claim that wouldn't be an instant win.
@@ -572,6 +572,7 @@ IDs stay in the table, marked ~~struck~~.
 | `LIVE-position` | Buyers see their own position: winners as #1…#quantity (by when they won), open entries as backup #N, or #N in line while the seller decides, in rank order | PLAN 3 (Claim), 4.2 |
 | `LIVE-running-total` | During a sale, a buyer sees the running total of their wins in it (integer cents) | D53 |
 | `LIVE-claim-confirm` | Claim buttons ask for confirmation ("Claims are binding. Claim for $40?") unless the seller turned that off for the sale | PLAN 3 (Claim) |
+| `LIVE-claim-quantity` | A buyer who could claim more than one unit of an item is asked how many (1 up to the free units and what their limit leaves), even when the seller turned confirmation off; the units are claimed in one request (`SM-4.1-claim-units`) | 4.1, D12 |
 | `NOTIF-idempotent` | A redelivered event batch creates no second notification or email (rows keyed by batch and event; follower and want-list keys by sale/phase and want/item) | PLAN 5 (Notifications), WS-K |
 | `NOTIF-preferences` | In-app notifications are always written; email goes only to a verified address and only for categories the user left on | PLAN 5 (Notifications), WS-K |
 | `NOTIF-seller-batch` | A seller's activity (claims, offers, decisions, payments, take-backs) is emailed as one digest per 5-minute window; activity already read isn't emailed | PLAN 5 (Notifications), WS-K |
@@ -583,6 +584,7 @@ IDs stay in the table, marked ~~struck~~.
 | `MSG-block` | A seller can block a user: the blocked user can't message the seller (or claim, `SM-4.1-buyer-requirements`); the seller can unblock | PLAN 3 (Messaging), PLAN 9 |
 | `MSG-report` | Any participant can report a message (one open report per message per reporter); reports go to the admin queue | PLAN 3 (Messaging), PLAN 9 |
 | `MSG-email-unread` | A new message notifies the other side in-app at once and by email only if still unread 10 minutes later; bodies are never emailed or logged | PLAN 3 (Messaging) |
+| `HOME-claimed-sales` | The landing page lists the live sales in which the signed-in user has a won, open or countered entry, closing soonest first, with how many they won and how many wait; unlisted and private sales are included, and nobody else sees the list | PLAN 7 |
 | `DISC-public-only` | Browse, game pages, search and "who has this card?" show only public sales that are scheduled or live, and only their items that aren't withdrawn; drafts, unlisted, private, closed and deleted sales never appear. Results carry only buyer-facing fields (no hidden minimum, SKU or market price) | D28, D56, PLAN 6 (Phase 1) |
 | `DISC-who-has` | "Who has this card?" lists every listing of one catalog product across discoverable sales (`DISC-public-only`), items still available first, then cheapest first | PLAN 3 (TCG catalog) |
 | `DISC-copy-text` | The seller's "copy as text" export lists the sale's items in sale order with price, condition and quantity, marks sold-out ones, leaves withdrawn ones out, and ends with the sale link; it includes only buyer-facing fields | PLAN 6 (Phase 1) |

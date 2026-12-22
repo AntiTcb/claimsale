@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
 	import { invalidateAll } from "$app/navigation";
+	import Countdown from "#lib/components/Countdown.svelte";
 	import LiveSaleGrid from "#lib/components/LiveSaleGrid.svelte";
+	import MessageSellerButton from "#lib/components/MessageSellerButton.svelte";
 	import ReportButton from "#lib/components/ReportButton.svelte";
 	import SaleStatusBadge from "#lib/components/SaleStatusBadge.svelte";
 	import TextField from "#lib/components/TextField.svelte";
@@ -57,14 +59,19 @@
 				/>
 			</a>
 		{/if}
-		<p class="text-zinc-600 dark:text-zinc-300">
+		<div class="text-zinc-600 dark:text-zinc-300">
 			by {#if header.sellerHandle}<a href="/u/{header.sellerHandle}" class="underline"
 					>{header.sellerDisplayName} (@{header.sellerHandle})</a
 				>{:else}{header.sellerDisplayName}{/if}
-			{#if !data.isSeller && !data.locked}· <a href="/s/{header.slug}/message" class="underline"
-					>Message the seller</a
-				>{/if}
-		</p>
+			{#if !data.isSeller && data.saleId}·
+				<MessageSellerButton
+					saleId={data.saleId}
+					slug={header.slug}
+					saleTitle={header.title}
+					sellerName={header.sellerDisplayName}
+					signedIn={data.signedIn}
+				/>{/if}
+		</div>
 		{#if !data.isSeller}
 			<div class="flex flex-wrap items-center gap-4">
 				{#if data.signedIn}
@@ -141,12 +148,17 @@
 				Preview. Claims open {fmt(data.body.liveAt)}.
 			</p>
 		{:else if header.status === "live" && data.body.closesAt}
-			<p
-				class="mt-6 rounded-md bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100"
-				role="status"
-			>
-				Live now. Closes {fmt(data.body.closesAt)}.
-			</p>
+			<!-- The countdown stays outside the status, so it isn't read out every second. -->
+			<div class="mt-6 rounded-md bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100">
+				<span role="status">Live now. Closes {fmt(data.body.closesAt)}</span>
+				{#key data.body.closesAt}(<Countdown
+						deadline={data.body.closesAt}
+						serverNow={data.serverNow}
+						label="in"
+						endedLabel="closing now"
+						seconds
+					/>){/key}
+			</div>
 		{:else if header.status === "closed"}
 			<p
 				class="mt-6 rounded-md bg-zinc-100 p-3 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"

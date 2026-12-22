@@ -46,6 +46,14 @@ describe("control room wording", () => {
 		expect(formatRemaining(3 * 86_400_000 + 4 * 3_600_000)).toBe("3d 4h");
 	});
 
+	it("counts every unit down to the second when asked", () => {
+		expect(formatRemaining(-5, true)).toBe("0s");
+		expect(formatRemaining(45_000, true)).toBe("45s");
+		expect(formatRemaining(5 * 60_000 + 10_000, true)).toBe("5m 10s");
+		expect(formatRemaining(2 * 3_600_000 + 1000, true)).toBe("2h 0m 1s");
+		expect(formatRemaining(3 * 86_400_000 + 4 * 3_600_000 + 12_000, true)).toBe("3d 4h 0m 12s");
+	});
+
 	it("names buyers by handle, else display name; never by email", () => {
 		const buyer: BuyerSummary = { id: "u", handle: "ash", displayName: "Ash K", record };
 		expect(buyerLabel(buyer)).toBe("@ash");

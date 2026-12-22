@@ -16,6 +16,16 @@
 }
 
 /*
+ * Item cards: as many columns as fit, at least two on a phone, each about the width of a card
+ * photo so photos aren't blown up on wide screens.
+ */
+@utility item-grid {
+	display: grid;
+	gap: --spacing(3);
+	grid-template-columns: repeat(auto-fill, minmax(min(12rem, calc(50% - --spacing(1.5))), 1fr));
+}
+
+/*
  * Dark mode follows the viewer's choice (data-theme on <html>, from the `theme` cookie):
  * "dark" and "light" pin it; "system" (or none) follows the operating system.
  */

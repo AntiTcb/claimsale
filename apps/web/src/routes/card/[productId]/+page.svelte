@@ -27,10 +27,7 @@
 			{data.listings.length}
 			{data.listings.length === 1 ? "listing" : "listings"} in live and upcoming public sales, cheapest first.
 		</p>
-		<ul
-			class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-			data-testid="who-has"
-		>
+		<ul class="mt-3 item-grid" data-testid="who-has">
 			{#each data.listings as item (item.id)}
 				<li>
 					<ItemCard

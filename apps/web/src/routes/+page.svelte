@@ -5,6 +5,10 @@
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	/** "2 won · 1 waiting" */
+	const standing = (won: number, waiting: number) =>
+		[won > 0 ? `${won} won` : "", waiting > 0 ? `${waiting} waiting` : ""].filter(Boolean).join(" · ");
 </script>
 
 <svelte:head>
@@ -33,6 +37,15 @@
 			</li>
 		{/each}
 	</ul>
+
+	{#if data.claimedSales.length > 0}
+		<h2 class="mt-10 text-lg font-semibold">Sales you have claims in</h2>
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="claimed-sales">
+			{#each data.claimedSales as { won, waiting, ...sale } (sale.id)}
+				<li><SaleCard {...sale} note={standing(won, waiting)} /></li>
+			{/each}
+		</ul>
+	{/if}
 
 	{#if data.mySales.length > 0}
 		<h2 class="mt-10 text-lg font-semibold">Your sales</h2>

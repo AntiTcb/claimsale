@@ -12,9 +12,11 @@
 		sellerName: string;
 		itemCount: number;
 		imageId: string | null;
+		/** The viewer's part in the sale, e.g. "2 won · 1 waiting". */
+		note?: string | undefined;
 	}
 
-	let { slug, title, status, liveAt, sellerHandle, sellerName, itemCount, imageId }: Props = $props();
+	let { slug, title, status, liveAt, sellerHandle, sellerName, itemCount, imageId, note }: Props = $props();
 </script>
 
 <article class="flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
@@ -35,7 +37,10 @@
 				{sellerHandle ? `@${sellerHandle}` : sellerName} · {itemCount}
 				{itemCount === 1 ? "item" : "items"}
 			</p>
-			<p><SaleStatusBadge {status} {liveAt} /></p>
+			<p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<SaleStatusBadge {status} {liveAt} />
+				{#if note}<span class="text-sm font-medium">{note}</span>{/if}
+			</p>
 		</div>
 	</a>
 </article>

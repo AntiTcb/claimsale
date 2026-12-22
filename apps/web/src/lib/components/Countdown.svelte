@@ -11,7 +11,15 @@
 		serverNow,
 		label,
 		endedLabel,
-	}: { deadline: number; serverNow: number; label: string; endedLabel: string } = $props();
+		seconds = false,
+	}: {
+		deadline: number;
+		serverNow: number;
+		label: string;
+		endedLabel: string;
+		/** Count every second, however far off the deadline is. */
+		seconds?: boolean;
+	} = $props();
 
 	// Captured once: the gap between the device clock and the server's when the page loaded.
 	const offset = untrack(() => serverNow) - Date.now();
@@ -33,7 +41,7 @@
 	{#if left > 0}
 		{label}
 		<time datetime={new Date(deadline).toISOString()} class="font-semibold tabular-nums"
-			>{formatRemaining(left)}</time
+			>{formatRemaining(left, seconds)}</time
 		>
 	{:else}
 		{endedLabel}

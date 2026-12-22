@@ -54,3 +54,25 @@ export function parseThreadMessage(raw: unknown): ThreadMessage | null {
 		),
 	};
 }
+
+/** The buyer's side of messaging about one sale, as the sale page's modal shows it. */
+export interface SaleConversation {
+	/** The seller blocked the buyer (MSG-block). */
+	readonly blocked: boolean;
+	/** Null until the first message. */
+	readonly conversation: { readonly id: string; readonly messages: readonly ThreadMessage[] } | null;
+}
+
+/** Checks the answer of `GET /api/sales/[saleId]/conversation`; null if it isn't one. */
+export function parseSaleConversation(raw: unknown): SaleConversation | null {
+	if (!isRecord(raw) || typeof raw["blocked"] !== "boolean") return null;
+	const { blocked, conversation } = raw;
+	if (conversation === null) return { blocked, conversation };
+	if (!isRecord(conversation)) return null;
+	const { id, messages } = conversation;
+	if (typeof id !== "string" || !Array.isArray(messages)) return null;
+	return {
+		blocked,
+		conversation: { id, messages: messages.map(parseThreadMessage).filter((m) => m !== null) },
+	};
+}
