@@ -753,7 +753,10 @@ rescinds         id, entry_id, seller_id, buyer_id, reason_code, explanation,
                  contested_at, contest_text, resolved_by, resolved_fault, resolved_at, created_at
 feedback         id, invoice_id, from_user_id, to_user_id, rating, comment, created_at
 plans            id, name, limits JSON
-subscriptions    user_id, plan_id, stripe_customer_id, status, current_period_end
+subscriptions    user_id, plan_id, status, current_period_end -- admin grants only
+billing_customers      user_id, customer_id                 -- Stripe's cus_…
+billing_subscriptions  id (sub_…), user_id, plan_id, status, interval, current_period_end,
+                       cancel_at_period_end, past_due_since, pro_until, updated_at
 fees             id, invoice_id, seller_id, kind, amount_cents, status, created_at
 ```
 

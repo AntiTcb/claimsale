@@ -22,7 +22,7 @@ export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, { label: string; hint: string }>> = {
 	purchases: {
 		label: "Your claims and offers",
-		hint: "Invoices (listing what you won), counters, payments and shipping",
+		hint: "Invoices (listing what you won), counters, payments and shipping; also problems paying for Pro",
 	},
 	selling: { label: "Your sales", hint: "New claims and offers, payments; batched every few minutes" },
 	followed_sellers: { label: "Sellers you follow", hint: "New sales from them" },
@@ -46,6 +46,7 @@ export const NOTIFICATION_TYPES = [
 	"payment_not_received",
 	"payment_confirmed",
 	"invoice_shipped",
+	"pro_payment_failed",
 	// Seller side (emailed as a digest)
 	"seller_new_claim",
 	"seller_new_offer",
@@ -77,6 +78,7 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	payment_not_received: "purchases",
 	payment_confirmed: "purchases",
 	invoice_shipped: "purchases",
+	pro_payment_failed: "purchases",
 	seller_new_claim: "selling",
 	seller_new_offer: "selling",
 	seller_decision_needed: "selling",
@@ -610,6 +612,13 @@ export function describeNotification(type: NotificationType, payload: Notificati
 				body: `Your invoice${typeof payload["totalCents"] !== "number" ? "" : ` for ${money(payload, "totalCents")}`} is ready. Pick shipping and pay the seller before the deadline.`,
 				path: invoicePath,
 				action: "View the invoice",
+			};
+		case "pro_payment_failed":
+			return {
+				title: "Your Pro payment didn't go through",
+				body: "Update your card within 7 days to keep Pro.",
+				path: "/me/billing",
+				action: "Update your card",
 			};
 		case "invoice_overdue":
 			return {

@@ -17,6 +17,7 @@ export interface NotifyRpc {
 	sendAllowlistInvites(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	listingsChanged(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	revokeLiveViewers(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
+	proPaymentFailed(input: { subscriptionId: string }): Promise<RpcResult<boolean>>;
 	buyerChanged(input: { userId: string; sellerId?: string }): Promise<RpcResult<number>>;
 }
 
@@ -64,6 +65,10 @@ export const buyerStandingChanged = (engine: NotifyRpc, userId: string, sellerId
 	bestEffort("buyer standing", () =>
 		engine.buyerChanged(sellerId === undefined ? { userId } : { userId, sellerId }),
 	);
+
+/** A Pro renewal failed: tell its owner to update their card (BILL-grace). */
+export const notifyProPaymentFailed = (engine: NotifyRpc, subscriptionId: string) =>
+	bestEffort("Pro payment notice", () => engine.proPaymentFailed({ subscriptionId }));
 
 /** A private sale's access changed: viewers other than the seller are disconnected (LIVE-access). */
 export const revokeLiveAccess = (engine: NotifyRpc, saleId: string, sellerId: string) =>

@@ -521,6 +521,46 @@ export const commentPosted = (deps: NotifyDeps, input: unknown) =>
 	});
 
 // ---------------------------------------------------------------------------
+// Pro billing (the web Worker talks to Stripe)
+
+export const ProPaymentFailedInput = Schema.Struct({
+	subscriptionId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+});
+export type ProPaymentFailedInput = typeof ProPaymentFailedInput.Type;
+
+/**
+ * A Pro renewal failed: asks its owner to update their card, once per failed renewal.
+ *
+ * @spec BILL-grace
+ */
+export const proPaymentFailed = (deps: NotifyDeps, input: unknown) =>
+	Effect.gen(function* () {
+		const { subscriptionId } = yield* Schema.decodeUnknownEffect(ProPaymentFailedInput)(input);
+		const failed = yield* Effect.tryPromise(() =>
+			deps.db
+				.prepare(
+					"SELECT user_id, past_due_since FROM billing_subscriptions WHERE id = ?1 AND past_due_since IS NOT NULL",
+				)
+				.bind(subscriptionId)
+				.first<{ user_id: string; past_due_since: number }>(),
+		);
+		if (!failed) return false;
+		const due = yield* writeNotifications(deps, [
+			{
+				userId: failed.user_id,
+				type: "pro_payment_failed",
+				dedupeKey: `billing:${subscriptionId}:${failed.past_due_since}`,
+				payload: {},
+			},
+		]);
+		if (due.length > 0)
+			yield* Effect.tryPromise(() =>
+				deps.queue.send({ kind: "notify_deliver", ids: due }, { contentType: "json" }),
+			);
+		return true;
+	});
+
+// ---------------------------------------------------------------------------
 // Allowlist invites (D5; deferred from WS-A)
 
 export const InviteRequestInput = Schema.Struct({

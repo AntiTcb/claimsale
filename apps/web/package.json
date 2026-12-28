@@ -26,6 +26,7 @@
 		"fflate": "catalog:",
 		"papaparse": "catalog:",
 		"read-excel-file": "catalog:",
+		"stripe": "catalog:",
 		"uuidv7": "catalog:"
 	},
 	"devDependencies": {
@@ -39,6 +40,7 @@
 		"@tailwindcss/vite": "catalog:",
 		"@types/papaparse": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"msw": "catalog:",
 		"svelte": "catalog:",
 		"svelte-check": "catalog:",
 		"tailwindcss": "catalog:",

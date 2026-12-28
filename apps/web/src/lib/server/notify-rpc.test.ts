@@ -4,6 +4,7 @@ import {
 	buyerStandingChanged,
 	notifyCommentPosted,
 	notifyMessagePosted,
+	notifyProPaymentFailed,
 	refreshLiveListings,
 	requestAllowlistInvites,
 	revokeLiveAccess,
@@ -25,6 +26,7 @@ function engine(answer: "ok" | "rejected" | "throws") {
 		sendAllowlistInvites: respond,
 		listingsChanged: respond,
 		revokeLiveViewers: respond,
+		proPaymentFailed: respond,
 		buyerChanged: async (input) => {
 			calls.push(input);
 			if (answer === "throws") throw new Error("engine unreachable");
@@ -37,6 +39,13 @@ function engine(answer: "ok" | "rejected" | "throws") {
 }
 
 describe("notification RPC from the web Worker", () => {
+	it("[BILL-grace] tells the engine about a failed renewal, and never fails the webhook", async () => {
+		const { rpc, calls } = engine("ok");
+		expect(await Effect.runPromise(notifyProPaymentFailed(rpc, "sub_1"))).toBe(true);
+		expect(calls).toEqual([{ subscriptionId: "sub_1" }]);
+		expect(await Effect.runPromise(notifyProPaymentFailed(engine("rejected").rpc, "sub_1"))).toBe(false);
+	});
+
 	it("[QA-notify] tells the engine about a new question, and never fails the page", async () => {
 		const { rpc, calls } = engine("ok");
 		expect(await Effect.runPromise(notifyCommentPosted(rpc, "c1"))).toBe(true);

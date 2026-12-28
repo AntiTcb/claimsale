@@ -8,6 +8,7 @@
 		"./catalog": "./src/catalog.ts",
 		"./photos": "./src/photos.ts",
 		"./messaging": "./src/messaging.ts",
+		"./billing": "./src/billing.ts",
 		"./local": "./src/local.ts"
 	},
 	"scripts": {

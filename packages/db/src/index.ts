@@ -1,11 +1,12 @@
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import * as catalog from "./catalog.ts";
+import * as billing from "./billing.ts";
 import * as messaging from "./messaging.ts";
 import * as photos from "./photos.ts";
 import * as coreSchema from "./schema.ts";
 
-const schema = { ...coreSchema, ...catalog, ...photos, ...messaging };
+const schema = { ...coreSchema, ...catalog, ...photos, ...messaging, ...billing };
 
 export { schema };
 // Query helpers, re-exported so every package uses this package's drizzle-orm

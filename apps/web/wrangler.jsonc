@@ -33,6 +33,7 @@
 	// Optional, not required: DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET turn on Discord sign-in;
 	// TURNSTILE_SECRET_KEY pairs with a real TURNSTILE_SITE_KEY (the test site key falls back to the
 	// test secret; a real site key without its secret turns email sign-up off).
+	// STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET together turn on buying Pro (TECH_STACK §11).
 	"secrets": { "required": ["BETTER_AUTH_SECRET"] },
 	"services": [{ "binding": "ENGINE", "service": "claimsale-engine" }],
 	// The same database as the engine (TECH_STACK §2): sessions and users live here.

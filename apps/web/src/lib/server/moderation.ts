@@ -8,6 +8,7 @@ import {
 	type RescindReasonCode,
 	type Result,
 } from "@claimsale/core";
+import { billingSubscriptions } from "@claimsale/db/billing";
 import { and, asc, eq, inList, isNull, or, sql, type Db } from "@claimsale/db";
 import { comments, messages } from "@claimsale/db/messaging";
 import { accountFlags } from "@claimsale/db/photos";
@@ -123,6 +124,8 @@ export interface Grant {
 export interface AdminUserDetail {
 	readonly user: AdminUser;
 	readonly grants: readonly Grant[];
+	/** Subscriptions paid through Stripe (BILL-grants). */
+	readonly paid: readonly Grant[];
 	readonly record: Awaited<ReturnType<typeof buyerSummaries>>[string] | undefined;
 	/** Final seller-fault rescinds (`seller_cancel`). */
 	readonly sellerCancels: number;
@@ -131,7 +134,7 @@ export interface AdminUserDetail {
 export async function userDetail(db: Db, userId: string): Promise<AdminUserDetail | null> {
 	const row = await db.select(userColumns).from(users).where(eq(users.id, userId)).get();
 	if (!row) return null;
-	const [grants, summaries, sellerRescinds] = await Promise.all([
+	const [grants, paid, summaries, sellerRescinds] = await Promise.all([
 		db
 			.select({
 				planId: subscriptions.planId,
@@ -143,6 +146,17 @@ export async function userDetail(db: Db, userId: string): Promise<AdminUserDetai
 			.innerJoin(plans, eq(plans.id, subscriptions.planId))
 			.where(eq(subscriptions.userId, userId))
 			.all(),
+		db
+			.select({
+				planId: billingSubscriptions.planId,
+				planName: plans.name,
+				status: billingSubscriptions.status,
+				currentPeriodEnd: billingSubscriptions.currentPeriodEnd,
+			})
+			.from(billingSubscriptions)
+			.innerJoin(plans, eq(plans.id, billingSubscriptions.planId))
+			.where(eq(billingSubscriptions.userId, userId))
+			.all(),
 		buyerSummaries(db, [userId]),
 		db.select().from(rescinds).where(eq(rescinds.sellerId, userId)).all(),
 	]);
@@ -151,7 +165,7 @@ export async function userDetail(db: Db, userId: string): Promise<AdminUserDetai
 		if (!rescind || rescind.phase !== "final") return false;
 		return (rescind.resolvedFault ?? rescind.fault) === "seller";
 	}).length;
-	return { user: toAdminUser(row), grants, record: summaries[userId], sellerCancels };
+	return { user: toAdminUser(row), grants, paid, record: summaries[userId], sellerCancels };
 }
 
 export const BAN_REASON_MAX = 500;

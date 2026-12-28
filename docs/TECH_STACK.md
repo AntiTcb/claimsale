@@ -407,6 +407,30 @@ Web push (S14), owner steps to turn it on (until then nothing is pushed and page
       has to be added to the home screen first. Staging's Access login covers the service worker too.
 - [ ] Replace the placeholder icons in `apps/web/static/icons` with the real logo.
 
+Stripe Billing for Pro (S19), owner steps to turn it on (until both keys are set, nobody can buy
+Pro and pages don't offer it). Do it all in Stripe's **test mode** for staging first, then again in
+live mode for production. Decide the prices first (D36 gives starting points):
+- [ ] Create three products, each with the metadata key `plan` set to `seller_pro`, `buyer_pro` or
+      `bundle`. Give each a monthly and a yearly recurring USD price. The site finds products by that
+      metadata and shows Stripe's prices, so no price or ID is in our code. To change a price, add
+      the new one and archive the old one; the site follows within 5 minutes.
+- [ ] Turn on Stripe Tax: set the business address, add a registration where you must collect, and
+      set the products' tax category. Checkout asks for tax and fails without the address.
+- [ ] Customer portal settings: allow updating the card, cancelling at the end of the period, and
+      switching between the three products' prices.
+- [ ] Billing settings, failed payments: keep retrying for at least 7 days (D73), then cancel the
+      subscription. Turn on Stripe's own emails for failed payments and receipts if you want them.
+- [ ] Add a webhook endpoint `https://<host>/api/stripe/webhook` for `checkout.session.completed`,
+      `customer.subscription.created`, `.updated`, `.deleted`, `.paused`, `.resumed`,
+      `invoice.paid` and `invoice.payment_failed`. On staging, Cloudflare Access must let that one
+      path through (a bypass policy); the signature check protects it.
+- [ ] In `apps/web`, `wrangler secret put STRIPE_SECRET_KEY --env staging`, then
+      `STRIPE_WEBHOOK_SECRET` (the endpoint's signing secret); repeat for production. A restricted
+      key is enough: write on Customers, Checkout Sessions and Customer portal; read on Products,
+      Prices and Subscriptions.
+- [ ] On staging, buy a plan with test card 4242 4242 4242 4242, cancel it in the portal, and use a
+      Stripe test clock to see a failed renewal.
+
 Discord posts (D19, D71) need no key of ours: each Pro seller pastes their own webhook URL.
 
 Sales and items (WS-A), owner steps before the web Worker can deploy:

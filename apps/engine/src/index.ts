@@ -31,7 +31,9 @@ import {
 	testDiscord,
 	type InviteRequestInput,
 	type CommentPostedInput,
+	proPaymentFailed,
 	type DiscordTestInput,
+	type ProPaymentFailedInput,
 	type DiscordTestResult,
 	type MessagePostedInput,
 	type NotifyDeps,
@@ -94,6 +96,7 @@ export type {
 	DiscordTestResult,
 	InviteRequestInput,
 	MessagePostedInput,
+	ProPaymentFailedInput,
 } from "./notifications/index.ts";
 export type {
 	CatalogSearchHit,
@@ -303,6 +306,15 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 	 */
 	async pushPublicKey(): Promise<string | null> {
 		return vapidKeys(this.env)?.publicKey ?? null;
+	}
+
+	/** The web Worker saw a Pro renewal fail (BILL-grace). */
+	async proPaymentFailed(input: ProPaymentFailedInput): Promise<RpcResult<boolean>> {
+		return runForRpc(
+			this.env,
+			"engine.notifications.pro_payment_failed",
+			proPaymentFailed(notifyDeps(this.env), input),
+		);
 	}
 
 	/** Posts a hello to the seller's own webhook, so they see it works (DISCORD-delivery). */

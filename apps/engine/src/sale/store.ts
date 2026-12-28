@@ -37,12 +37,20 @@ import type { SaleStorage } from "./storage.ts";
  * invoice rows and the audit row.
  */
 
-/** SQL that is true while the user has Pro on that side (PLAN §3a). */
+/**
+ * SQL that is true while the user has Pro on that side (PLAN §3a): granted by an admin, or paid
+ * through Stripe. The web Worker's `entitlements()` reads the same two tables.
+ *
+ * @spec BILL-pro-until
+ */
 export const PRO_SQL = (userParam: string, side: "seller" | "buyer", nowParam: string) =>
-	`EXISTS (SELECT 1 FROM subscriptions sub JOIN plans p ON p.id = sub.plan_id
+	`(EXISTS (SELECT 1 FROM subscriptions sub JOIN plans p ON p.id = sub.plan_id
 		WHERE sub.user_id = ${userParam} AND sub.status IN ('active', 'trialing', 'granted')
 		AND (sub.current_period_end IS NULL OR sub.current_period_end > ${nowParam})
-		AND json_extract(p.limits, '$.${side}') = 'pro')`;
+		AND json_extract(p.limits, '$.${side}') = 'pro')
+	OR EXISTS (SELECT 1 FROM billing_subscriptions b JOIN plans p ON p.id = b.plan_id
+		WHERE b.user_id = ${userParam} AND b.pro_until > ${nowParam}
+		AND json_extract(p.limits, '$.${side}') = 'pro'))`;
 
 export interface SaleRecord {
 	readonly id: string;
