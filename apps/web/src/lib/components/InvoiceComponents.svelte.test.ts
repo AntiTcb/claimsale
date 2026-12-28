@@ -73,6 +73,9 @@ describe("discounts and feedback", () => {
 		const screen = await render(InvoiceFeedback, { mine: null, theirs: null, other: "@ash" });
 		await expect.element(page.getByRole("group", { name: "How was it with @ash?" })).toBeVisible();
 		await expect.element(page.getByRole("radio")).toHaveLength(3);
+		expect(
+			[...screen.container.querySelectorAll("svg")].map((icon) => icon.getAttribute("data-rating")),
+		).toEqual(["positive", "neutral", "negative"]);
 		await screen.rerender({
 			mine: { rating: "positive", comment: "Great" },
 			theirs: { rating: "neutral", comment: "" },
@@ -95,11 +98,26 @@ describe("discounts and feedback", () => {
 					fromRole: "buyer",
 					fromHandle: "ash",
 					createdAt: Date.UTC(2026, 10, 2),
+					sale: { slug: "weekend-abc", title: "Weekend singles" },
+				},
+				{
+					id: "f2",
+					rating: "positive",
+					comment: "Paid fast",
+					fromRole: "seller",
+					fromHandle: "misty",
+					createdAt: Date.UTC(2026, 10, 1),
+					sale: null,
 				},
 			],
 		});
 		await expect.element(page.getByText("75% positive")).toBeVisible();
 		await expect.element(page.getByText("Slow")).toBeVisible();
+		// Only the entry whose sale this viewer may see has a link.
+		await expect.element(page.getByRole("link")).toHaveLength(1);
+		await expect
+			.element(page.getByRole("link", { name: "Weekend singles" }))
+			.toHaveAttribute("href", "/s/weekend-abc");
 		await screen.rerender({ counts: { positive: 0, neutral: 0, negative: 0 }, recent: [] });
 		await expect.element(page.getByText("No feedback yet.")).toBeVisible();
 	});

@@ -11,7 +11,7 @@
 
 <a
 	href="/me/notifications"
-	class="relative inline-flex items-center rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+	class="relative inline-flex items-center rounded p-1 hover:bg-zinc-900/10 dark:hover:bg-white/10"
 	aria-label={label}
 	title={label}
 >
@@ -32,7 +32,7 @@
 		<span
 			data-testid="unread-count"
 			aria-hidden="true"
-			class="absolute -top-1 -right-1 min-w-[1.125rem] rounded-full bg-red-700 px-1 text-center text-[11px] leading-[1.125rem] font-semibold text-white ring-2 ring-white dark:ring-zinc-950"
+			class="absolute -top-1 -right-1 min-w-[1.125rem] rounded-full bg-red-700 px-1 text-center text-[11px] leading-[1.125rem] font-semibold text-white ring-2 ring-header dark:ring-header-dark"
 			>{shown}</span
 		>
 	{/if}

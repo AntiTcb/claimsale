@@ -179,6 +179,11 @@ test.describe("invoices", () => {
 		await expect(page.getByTestId("feedback-mine")).toBeVisible();
 		await ash.page.goto(`/u/${ash.who.handle}`);
 		await expect(ash.page.getByTestId("feedback-summary")).toContainText("100% positive");
+		await expect(ash.page.getByRole("link", { name: title })).toHaveAttribute("href", salePath);
+		await ash.page.emulateMedia({ colorScheme: "dark" });
+		await accessible(ash.page);
+		await ash.page.emulateMedia({ colorScheme: "light" });
+		await accessible(ash.page);
 
 		// The seller confirms Misty's payment, then ships it through a tracking re-import.
 		await page.goto(`/sell/${saleId}/buyers`);

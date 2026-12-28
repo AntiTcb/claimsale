@@ -17,6 +17,9 @@ async function invoice(id: string, status = "completed") {
 		.run();
 }
 
+const setSale = (column: "visibility" | "status", value: string) =>
+	d1.prepare(`UPDATE sales SET ${column} = ?1 WHERE id = 's1'`).bind(value).run();
+
 beforeEach(async () => {
 	d1 = testD1();
 	db = createDb(d1);
@@ -63,10 +66,26 @@ describe("leaving feedback", () => {
 		await leaveFeedback(db, "buyer", "i1", { rating: "positive", comment: "One" }, 5);
 		await leaveFeedback(db, "buyer", "i2", { rating: "negative", comment: "Two" }, 6);
 		await leaveFeedback(db, "seller", "i1", { rating: "positive", comment: "Paid fast" }, 7);
-		const seller = await profileFeedback(db, "seller");
+		const seller = await profileFeedback(db, "seller", null);
 		expect(seller.counts).toEqual({ positive: 1, neutral: 0, negative: 1 });
 		expect(seller.recent.map((f) => f.comment)).toEqual(["Two", "One"]);
-		expect((await profileFeedback(db, "buyer")).recent).toHaveLength(1);
-		expect((await profileFeedback(db, "other")).recent).toEqual([]);
+		expect((await profileFeedback(db, "buyer", null)).recent).toHaveLength(1);
+		expect((await profileFeedback(db, "other", null)).recent).toEqual([]);
+	});
+
+	it("[REP-feedback] links to a public sale for everyone, and to others only for its buyer and seller", async () => {
+		await leaveFeedback(db, "buyer", "i1", { rating: "positive", comment: "" }, 5);
+		const link = async (viewer: string | null) =>
+			(await profileFeedback(db, "seller", viewer)).recent[0]!.sale?.slug ?? null;
+		await setSale("status", "closed");
+		for (const visibility of ["unlisted", "private"]) {
+			await setSale("visibility", visibility);
+			expect([await link(null), await link("other")]).toEqual([null, null]);
+			expect([await link("buyer"), await link("seller")]).toEqual(["s1", "s1"]);
+		}
+		await setSale("visibility", "public");
+		expect([await link(null), await link("other")]).toEqual(["s1", "s1"]);
+		await setSale("status", "deleted");
+		expect([await link(null), await link("seller")]).toEqual([null, null]);
 	});
 });

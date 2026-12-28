@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const [live, upcoming, feedback] = await Promise.all([
 		listSales(db(), { order: "live", sellerIds: [userId], limit: 12 }),
 		listSales(db(), { order: "upcoming", sellerIds: [userId], limit: 12 }),
-		profileFeedback(db(), userId),
+		profileFeedback(db(), userId, viewer),
 	]);
 	return {
 		sales: [...live, ...upcoming],

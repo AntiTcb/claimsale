@@ -10,7 +10,7 @@ import {
 	type Result,
 } from "@claimsale/core";
 import { desc, eq, sql, type Db } from "@claimsale/db";
-import { feedback, invoices, users } from "@claimsale/db/schema";
+import { feedback, invoices, sales, users } from "@claimsale/db/schema";
 import { uuidv7 } from "uuidv7";
 
 /**
@@ -85,14 +85,29 @@ export async function invoiceFeedback(
 	};
 }
 
-export interface FeedbackSummary {
-	readonly counts: FeedbackCounts;
-	readonly recent: readonly FeedbackView[];
+/** Feedback on a profile, with the sale it's about when the viewer may be shown it. */
+export interface ProfileFeedbackView extends FeedbackView {
+	readonly sale: { readonly slug: string; readonly title: string } | null;
 }
 
-/** A profile's feedback: totals per rating and the newest ones. */
-export async function profileFeedback(db: Db, userId: string, limit = 20): Promise<FeedbackSummary> {
-	const [totals, recent] = await Promise.all([
+export interface FeedbackSummary {
+	readonly counts: FeedbackCounts;
+	readonly recent: readonly ProfileFeedbackView[];
+}
+
+/**
+ * A profile's feedback: totals per rating and the newest ones.
+ *
+ * @spec REP-feedback — each links to its sale if that's public, or if the viewer was its buyer
+ * or seller. An unlisted sale is for people with the link, so a profile doesn't hand it out.
+ */
+export async function profileFeedback(
+	db: Db,
+	userId: string,
+	viewerId: string | null,
+	limit = 20,
+): Promise<FeedbackSummary> {
+	const [totals, rows] = await Promise.all([
 		db
 			.select({ rating: feedback.rating, n: sql<number>`count(*)` })
 			.from(feedback)
@@ -100,9 +115,19 @@ export async function profileFeedback(db: Db, userId: string, limit = 20): Promi
 			.groupBy(feedback.rating)
 			.all(),
 		db
-			.select(columns)
+			.select({
+				...columns,
+				buyerId: invoices.buyerId,
+				sellerId: invoices.sellerId,
+				slug: sales.slug,
+				title: sales.title,
+				visibility: sales.visibility,
+				status: sales.status,
+			})
 			.from(feedback)
 			.innerJoin(users, eq(users.id, feedback.fromUserId))
+			.innerJoin(invoices, eq(invoices.id, feedback.invoiceId))
+			.innerJoin(sales, eq(sales.id, invoices.saleId))
 			.where(eq(feedback.toUserId, userId))
 			.orderBy(desc(feedback.createdAt), desc(feedback.id))
 			.limit(limit)
@@ -111,6 +136,10 @@ export async function profileFeedback(db: Db, userId: string, limit = 20): Promi
 	const count = (rating: FeedbackRating) => totals.find((t) => t.rating === rating)?.n ?? 0;
 	return {
 		counts: { positive: count("positive"), neutral: count("neutral"), negative: count("negative") },
-		recent,
+		recent: rows.map(({ buyerId, sellerId, slug, title, visibility, status, ...view }) => {
+			const tookPart = viewerId !== null && (viewerId === buyerId || viewerId === sellerId);
+			const viewable = status !== "draft" && status !== "deleted";
+			return { ...view, sale: viewable && (visibility === "public" || tookPart) ? { slug, title } : null };
+		}),
 	};
 }

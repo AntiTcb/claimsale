@@ -20,7 +20,7 @@
 	});
 </script>
 
-<div class="flex min-h-dvh flex-col bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+<div class="flex min-h-dvh flex-col bg-page text-zinc-900 dark:bg-page-dark dark:text-zinc-100">
 	<SiteHeader user={data.user} unread={data.unreadNotifications} />
 	<NavigationProgress active={navigating.to !== null} />
 	{#if data.proPayment && page.url.pathname !== "/me/billing"}

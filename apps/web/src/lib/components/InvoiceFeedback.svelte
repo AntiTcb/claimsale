@@ -6,6 +6,7 @@
 		type FeedbackRating,
 	} from "@claimsale/core";
 	import { enhance } from "$app/forms";
+	import FeedbackIcon from "./FeedbackIcon.svelte";
 
 	/** Feedback on a completed invoice (REP-feedback): the form until it's left, then both sides'. */
 	interface Entry {
@@ -28,12 +29,14 @@
 	<h2 id="feedback-heading" class="text-lg font-semibold">Feedback</h2>
 	{#if theirs}
 		<p class="mt-2" data-testid="feedback-theirs">
+			<FeedbackIcon rating={theirs.rating} />
 			{other} left you <span class="font-medium">{FEEDBACK_LABELS[theirs.rating].toLowerCase()}</span>
 			feedback{theirs.comment ? `: “${theirs.comment}”` : "."}
 		</p>
 	{/if}
 	{#if mine}
 		<p class="mt-2" data-testid="feedback-mine">
+			<FeedbackIcon rating={mine.rating} />
 			You left <span class="font-medium">{FEEDBACK_LABELS[mine.rating].toLowerCase()}</span>
 			feedback{mine.comment ? `: “${mine.comment}”` : "."}
 		</p>
@@ -44,6 +47,7 @@
 				{#each FEEDBACK_RATING_VALUES as rating (rating)}
 					<label class="flex items-center gap-2">
 						<input type="radio" name="rating" value={rating} checked={values?.rating === rating} required />
+						<FeedbackIcon {rating} />
 						{FEEDBACK_LABELS[rating]}
 					</label>
 				{/each}
