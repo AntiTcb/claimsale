@@ -10,7 +10,7 @@ import {
 	type Tier,
 } from "@claimsale/core";
 import { and, asc, desc, eq, inArray, ne, notInList, sql, type Db, type SQL } from "@claimsale/db";
-import { items, saleAccess, saleAllowlist, sales, users } from "@claimsale/db/schema";
+import { saleAccess, saleAllowlist, sales, users } from "@claimsale/db/schema";
 import { uuidv7 } from "uuidv7";
 import { DEFAULT_TERMS, type SaleDetails, type SaleTerms } from "#lib/listing-input.ts";
 
@@ -77,7 +77,9 @@ export async function listSellerSales(db: Db, sellerId: string): Promise<SellerS
 			visibility: sales.visibility,
 			liveAt: sales.liveAt,
 			updatedAt: sales.updatedAt,
-			itemCount: sql<number>`(SELECT count(*) FROM ${items} WHERE ${items.saleId} = ${sales.id})`,
+			// Names written out: in a single-table select Drizzle drops the table from interpolated
+			// columns, so `${sales.id}` would become `"id"` and mean the item's id in here.
+			itemCount: sql<number>`(SELECT count(*) FROM items i WHERE i.sale_id = sales.id)`,
 		})
 		.from(sales)
 		.where(and(eq(sales.sellerId, sellerId), ne(sales.status, "deleted")))
