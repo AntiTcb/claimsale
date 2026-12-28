@@ -787,6 +787,7 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 /sell/discord                   Discord webhook (Pro)
 /sell/exports                   export jobs and download links (24h)
 /me/addresses                   buyer address book
+/me/billing                     buy and manage Pro (Stripe Checkout and portal)
 
 /api/sales/[id]/live            WebSocket upgrade → SaleRoom DO
 /api/uploads                    presign or receive image uploads
