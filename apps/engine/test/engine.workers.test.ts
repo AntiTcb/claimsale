@@ -404,6 +404,13 @@ describe("D1 migrations (expand/contract)", () => {
 		expect(statements).toEqual(["DROP TABLE `import_rows`;"]);
 	});
 
+	it("0013_sale_presets only adds a table and its index (expand step)", () => {
+		const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0013_"));
+		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
+		expect(statements).toHaveLength(2);
+		for (const statement of statements) expect(statement).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) /i);
+	});
+
 	it("seed the launch games, enabled, with their TCGplayer category IDs", async () => {
 		const { results } = await env.DB.prepare(
 			"SELECT id, tcgplayer_category_id FROM games WHERE id IN ('yugioh', 'pokemon', 'mtg', 'riftbound') ORDER BY sort_order",

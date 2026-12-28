@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import PresetPanel from "#lib/components/PresetPanel.svelte";
 	import ShippingMenuEditor from "#lib/components/ShippingMenuEditor.svelte";
 	import { PAYMENT_METHODS } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
@@ -27,6 +28,13 @@
 	const menuErrors = $derived(form && "errors" in form ? form.errors.menu : []);
 	const handleErrors = $derived<Record<string, string>>(form && "errors" in form ? form.errors.handles : {});
 
+	/** An applied preset replaces the menu, so the editor re-reads it, as after a save. */
+	const enhancePreset = (node: HTMLFormElement) =>
+		enhance(node, () => async ({ update, result }) => {
+			await update();
+			if (result.type === "success") saves++;
+		});
+
 	const fieldClass =
 		"w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
 </script>
@@ -37,12 +45,12 @@
 
 <section class="mx-auto max-w-2xl px-4 py-8">
 	<h1 class="text-2xl font-bold tracking-tight">Shipping and payment</h1>
-	{#if form && "saved" in form}
+	{#if form && ("saved" in form || "done" in form)}
 		<p
 			role="status"
 			class="mt-2 rounded-md bg-green-50 p-3 text-green-800 dark:bg-green-950 dark:text-green-200"
 		>
-			Saved.
+			{"done" in form ? form.done : "Saved."}
 		</p>
 	{/if}
 	{#if form && "message" in form}<p role="alert" class="mt-2 text-red-700 dark:text-red-400">
@@ -51,6 +59,7 @@
 
 	<form
 		method="POST"
+		action="?/save"
 		use:enhance={() =>
 			async ({ update, result }) => {
 				await update({ reset: false });
@@ -109,4 +118,13 @@
 			>Save shipping and payment</button
 		>
 	</form>
+
+	<div class="mt-10">
+		<PresetPanel
+			presets={data.presets}
+			canApply={["draft", "scheduled", "live"].includes(data.sale.status)}
+			error={form && "presetError" in form ? form.presetError : undefined}
+			enhance={enhancePreset}
+		/>
+	</div>
 </section>

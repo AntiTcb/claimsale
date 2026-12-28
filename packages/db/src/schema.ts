@@ -163,6 +163,27 @@ export const sellerProfiles = sqliteTable("seller_profiles", {
 	updatedAt: millis("updated_at").notNull(),
 });
 
+/** A seller's saved shipping and payment settings, copied into a sale (PRESET-seller). */
+export const salePresets = sqliteTable(
+	"sale_presets",
+	{
+		id: text("id").primaryKey(),
+		sellerId: text("seller_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		/** As `sales.shipping`; null when the sale it was saved from had no menu yet. */
+		shipping: json<unknown>("shipping"),
+		/** The shipping and payment keys of `sales.terms` (PRESET_TERMS in apps/web). */
+		terms: json<Record<string, unknown>>("terms").notNull(),
+		/** New sales start from it. At most one per seller. */
+		isDefault: flag("is_default").notNull().default(false),
+		createdAt: millis("created_at").notNull(),
+		updatedAt: millis("updated_at").notNull(),
+	},
+	(t) => [uniqueIndex("sale_presets_seller_name").on(t.sellerId, t.name)],
+);
+
 export const SALE_STATUSES = ["draft", "scheduled", "live", "closed", "archived", "deleted"] as const;
 export const SALE_VISIBILITIES = ["public", "unlisted", "private"] as const;
 

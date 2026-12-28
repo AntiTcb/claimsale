@@ -92,6 +92,13 @@
       "when": 1795024122585,
       "tag": "0012_drop_import_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798443572812,
+      "tag": "0013_sale_presets",
+      "breakpoints": true
     }
   ]
 }
