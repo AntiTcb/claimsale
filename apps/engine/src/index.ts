@@ -28,8 +28,11 @@ import {
 	messagePosted,
 	requestAllowlistInvites,
 	sweepNotifications,
+	testDiscord,
 	type InviteRequestInput,
 	type CommentPostedInput,
+	type DiscordTestInput,
+	type DiscordTestResult,
 	type MessagePostedInput,
 	type NotifyDeps,
 } from "./notifications/index.ts";
@@ -85,7 +88,13 @@ export type { EngineEnv } from "./env.ts";
 export type { RpcResult, RuntimeCapabilities } from "./runtime.ts";
 export type { TraceProbeInput, TraceProbeResult } from "./trace-probe.ts";
 export type { CarriedPhotosInput, PhotoReviewInput, PhotoVerificationInput } from "./photos/index.ts";
-export type { InviteRequestInput, MessagePostedInput } from "./notifications/index.ts";
+export type {
+	CommentPostedInput,
+	DiscordTestInput,
+	DiscordTestResult,
+	InviteRequestInput,
+	MessagePostedInput,
+} from "./notifications/index.ts";
 export type {
 	CatalogSearchHit,
 	CatalogSearchInput,
@@ -285,6 +294,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 			"engine.notifications.comment_posted",
 			commentPosted(notifyDeps(this.env), input),
 		);
+	}
+
+	/** Posts a hello to the seller's own webhook, so they see it works (DISCORD-delivery). */
+	async testDiscord(input: DiscordTestInput): Promise<RpcResult<DiscordTestResult>> {
+		return runForRpc(this.env, "engine.discord.test", testDiscord(notifyDeps(this.env), input));
 	}
 
 	/** The seller saved a private sale's invite list: email the new addresses once it is published. */

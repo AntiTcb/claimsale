@@ -206,7 +206,7 @@ export interface SaleEventContext {
 		readonly status?: string;
 	};
 	readonly entries: ReadonlyMap<string, { readonly buyerId: UserId; readonly kind: "claim" | "offer" }>;
-	readonly items: ReadonlyMap<string, { readonly title: string }>;
+	readonly items: ReadonlyMap<string, { readonly title: string; readonly soldOut?: boolean }>;
 	readonly invoices: ReadonlyMap<string, { readonly buyerId: UserId; readonly totalCents: number }>;
 }
 

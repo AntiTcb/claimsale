@@ -21,6 +21,7 @@
 	<p class="mt-2 flex gap-4 text-sm">
 		<a href="/sell/exports" class="underline">Exports</a>
 		<a href="/sell/blocks" class="underline">Blocked buyers</a>
+		<a href="/sell/discord" class="underline">Discord</a>
 	</p>
 	{#if data.tier === "free"}
 		<p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">

@@ -411,6 +411,16 @@ describe("D1 migrations (expand/contract)", () => {
 		for (const statement of statements) expect(statement).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) /i);
 	});
 
+	it("0016_discord_webhooks only adds tables, indexes and a defaulted column (expand step)", () => {
+		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0016_"));
+		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
+		expect(statements).toHaveLength(5);
+		for (const statement of statements)
+			expect(statement).toMatch(
+				/^(CREATE (UNIQUE )?(TABLE|INDEX) |ALTER TABLE `sales` ADD `discord_posts` integer DEFAULT false NOT NULL;?$)/i,
+			);
+	});
+
 	it("seed the launch games, enabled, with their TCGplayer category IDs", async () => {
 		const { results } = await env.DB.prepare(
 			"SELECT id, tcgplayer_category_id FROM games WHERE id IN ('yugioh', 'pokemon', 'mtg', 'riftbound') ORDER BY sort_order",

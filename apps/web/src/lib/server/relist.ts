@@ -165,6 +165,8 @@ export async function copySale(
 			shipping: sale.shipping,
 			terms: copiedTerms(sale, seller, window.capHours),
 			termsMd: sale.termsMd,
+			// DISCORD-per-sale: a copy posts like its original did.
+			discordPosts: sale.discordPosts,
 			createdAt: now,
 			updatedAt: now,
 		}),

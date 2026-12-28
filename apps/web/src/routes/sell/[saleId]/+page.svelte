@@ -46,6 +46,28 @@
 	<title>{sale.title} · Your sales · ClaimSale</title>
 </svelte:head>
 
+{#snippet discord()}
+	{#if data.tier === "pro"}
+		<div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="sale-discord">
+			{#if data.discord.connected}
+				<span
+					>{data.discord.on
+						? "News about this sale is posted to your Discord."
+						: "This sale isn't posted to your Discord."}</span
+				>
+				<form method="POST" action="?/discord" use:enhance>
+					<input type="hidden" name="on" value={String(!data.discord.on)} />
+					<button type="submit" class="cursor-pointer font-medium underline"
+						>{data.discord.on ? "Stop posting" : "Post it to Discord"}</button
+					>
+				</form>
+			{:else}
+				<a href="/sell/discord" class="underline">Connect Discord to post news about this sale</a>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 <section class="page-wide grid gap-10 py-8 md:grid-cols-2">
 	<div>
 		<h1 class="text-lg font-semibold">Publishing</h1>
@@ -90,6 +112,7 @@
 					<li>{data.activeOtherSales} of {data.caps.sales} sales already scheduled or live</li>
 				{/if}
 			</ul>
+			{@render discord()}
 			<form method="POST" action="?/publish" use:enhance class="mt-4 flex flex-col gap-4">
 				<input type="hidden" name="tzOffset" value={tzOffset} />
 				<fieldset class="flex flex-col gap-2">
@@ -146,8 +169,10 @@
 					>Back to draft</button
 				>
 			</form>
+			{@render discord()}
 		{:else if sale.status === "live"}
 			<p class="mt-3" role="status">Live until {fmt(sale.closesAt)}.</p>
+			{@render discord()}
 		{:else}
 			<p class="mt-3">
 				{sale.status === "closed"

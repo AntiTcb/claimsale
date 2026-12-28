@@ -37,7 +37,8 @@ import type { SaleStorage } from "./storage.ts";
  * invoice rows and the audit row.
  */
 
-const PRO_SQL = (userParam: string, side: "seller" | "buyer", nowParam: string) =>
+/** SQL that is true while the user has Pro on that side (PLAN §3a). */
+export const PRO_SQL = (userParam: string, side: "seller" | "buyer", nowParam: string) =>
 	`EXISTS (SELECT 1 FROM subscriptions sub JOIN plans p ON p.id = sub.plan_id
 		WHERE sub.user_id = ${userParam} AND sub.status IN ('active', 'trialing', 'granted')
 		AND (sub.current_period_end IS NULL OR sub.current_period_end > ${nowParam})

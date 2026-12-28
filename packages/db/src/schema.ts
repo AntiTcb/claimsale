@@ -216,6 +216,8 @@ export const sales = sqliteTable(
 		terms: json<Record<string, unknown>>("terms").notNull().default({}),
 		/** Free-text rules and shipping policy. */
 		termsMd: text("terms_md").notNull().default(""),
+		/** The seller posts this sale's news to their Discord webhook (DISCORD-per-sale). */
+		discordPosts: flag("discord_posts").notNull().default(false),
 		createdAt: millis("created_at").notNull(),
 		updatedAt: millis("updated_at").notNull(),
 	},

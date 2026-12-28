@@ -83,6 +83,9 @@ one giant post where every item is a photo and every claim is a comment.
 | D68 | **Control room details confirmed.** A seller is flagged after **3 overturned buyer-fault rescinds in 30 days** (older ones stop counting). Contests are 10 to 2,000 characters. A Pro seller's decision window is capped at **7 days**; they can ask an admin to approve a longer cap, up to 30 days. Suspected-fraud rescinds go straight to admin review, with no buyer contest. Admins can see account emails. Sellers **can't turn off** the verified-email requirement (D20 always applies). | 2026-11-17 |
 | D69 | **Unlisted sales alert only the people involved:** their buyers and seller get claim, invoice and rescind notifications as usual, but followers and want-list matches are never told about them (only public sales are announced). | 2026-11-18 |
 | D70 | **No SMS for now: phone verification is out.** Twilio Verify and the phone verification flow are removed from the code; selling needs **18+ and a verified email** for every seller, free or Pro (D55's phone part is paused). The `users.phone_e164` and `phone_verified_at` columns stay (expand/contract); dropping them would be a later contract migration. Revisit before phone verification returns. | 2026-11-19 |
+| D71 | **Discord posts:** scheduled, live, closed and item sold out, each optional. The seller turns posting on **per sale**, private sales included (title and link only). | 2026-12-28 |
+| D72 | **A promoted buyer's invoice follows auto-send:** when automatic rescind passes an item on, the next buyer's invoice is sent at once if the sale has auto-send at close on; otherwise it stays a draft. | 2026-12-28 |
+| D73 | **Failed Pro renewal: 7 days of grace.** The account keeps Pro for 7 days after the failed renewal, with a notice to update the card. | 2026-12-28 |
 
 The detailed behavior spec for claims, offers, take-backs and invoices lives in
 [`STATE_MACHINES.md`](./STATE_MACHINES.md).
@@ -702,6 +705,9 @@ follows          follower_id, seller_id
 blocks           seller_id, blocked_user_id, reason
 notifications    id, user_id, type, payload JSON, read_at, created_at
 push_subscriptions  id, user_id, endpoint, keys JSON
+discord_webhooks seller_id, webhook_id, token, events JSON, broken_at
+discord_posts    key, sale_id, item_id, event, status, attempts, due_at
+                 -- sales gain: discord_posts (off unless the seller turns it on)
 audit_log        id, sale_id, item_id, actor_id, action, data JSON, created_at
 
 -- added for import/export (D57)
@@ -772,6 +778,8 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 /sell/[saleId]/invoices/[id]    edit and send an invoice
 /sell/[saleId]/import           item import: upload, preview, confirm, results
 /sell/[saleId]/tracking-import  tracking re-import: upload, match, confirm
+/sell/blocks                    blocked buyers and the seller's history with them
+/sell/discord                   Discord webhook (Pro)
 /sell/exports                   export jobs and download links (24h)
 /me/addresses                   buyer address book
 

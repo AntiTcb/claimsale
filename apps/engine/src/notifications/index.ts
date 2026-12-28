@@ -9,6 +9,7 @@
  * - `sale_events`       a committed batch from a SaleEngine (WS-E)
  * - `notify_deliver`    send the due emails of these notifications (fan-out chunks, message nudges)
  * - `notify_digest`     send a seller's digest (sent with a delay of SELLER_DIGEST_WINDOW)
+ * - `discord_deliver`   post a sale's news to its seller's Discord webhook (discord.ts)
  * - `allowlist_invites` email a private sale's invite list (deferred from WS-A)
  *
  * A buyer's wins are never emailed on their own: the invoice email lists them, once the
@@ -31,6 +32,7 @@ import { digestEmail, inviteEmail, notificationEmail } from "@claimsale/emails";
 import { Clock, Effect, Schema } from "effect";
 import { uuidv7 } from "uuidv7";
 import { Mailer } from "../mailer.ts";
+import { deliverDiscord, queueDiscordPosts, sweepDiscord } from "./discord.ts";
 import {
 	claimDigest,
 	claimDuePending,
@@ -58,6 +60,7 @@ import {
 } from "./store.ts";
 
 export { NotifyDbError } from "./store.ts";
+export { testDiscord, type DiscordTestInput, type DiscordTestResult } from "./discord.ts";
 
 export interface NotifyDeps {
 	readonly db: D1Database;
@@ -94,7 +97,14 @@ export const AllowlistInvitesMessage = Schema.Struct({
 	traceparent,
 });
 
+export const DiscordDeliverMessage = Schema.Struct({
+	kind: Schema.Literal("discord_deliver"),
+	sale_id: Schema.String,
+	traceparent,
+});
+
 export const NotificationQueueMessage = Schema.Union([
+	DiscordDeliverMessage,
 	SaleEventsMessage,
 	NotifyDeliverMessage,
 	NotifyDigestMessage,
@@ -390,6 +400,7 @@ export const handleSaleEvents = (deps: NotifyDeps, messageId: string, body: Sale
 		}
 		const due = yield* writeNotifications(deps, all);
 		yield* deliverOrQueue(deps, due);
+		yield* queueDiscordPosts(deps, body.events, context);
 		if (followUps.sendInvites) yield* requestInvites(deps.queue, context.sale.id);
 	}).pipe(Effect.annotateLogs({ sale_id: body.sale_id, events: body.events.length }));
 
@@ -575,6 +586,8 @@ function programFor(
 			return deliver(deps, body.ids);
 		case "notify_digest":
 			return sendDigest(deps, body.user_id);
+		case "discord_deliver":
+			return deliverDiscord(deps, body.sale_id);
 		case "allowlist_invites":
 			return sendInvites(deps, body.sale_id).pipe(
 				Effect.flatMap((r) => (r.failed > 0 ? Effect.fail(new Error("some invites failed")) : Effect.void)),
@@ -613,6 +626,7 @@ export const sweepNotifications = (deps: NotifyDeps) =>
 		const users = yield* dueDigestUsers(deps.db, now, SWEEP_LIMIT);
 		let digests = 0;
 		for (const userId of users) if (yield* sendDigest(deps, userId)) digests++;
+		yield* sweepDiscord(deps);
 		yield* Effect.logInfo("notification sweep").pipe(Effect.annotateLogs({ ...emails, digests }));
 		return { ...emails, digests };
 	});

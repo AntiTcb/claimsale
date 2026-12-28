@@ -120,3 +120,40 @@ export const comments = sqliteTable(
 	},
 	(t) => [index("comments_item").on(t.itemId, t.createdAt)],
 );
+
+/**
+ * A Pro seller's Discord webhook (D19, DISCORD-webhook-url). The token lets anyone post to the
+ * seller's channel: never logged, never sent back to a page.
+ */
+export const discordWebhooks = sqliteTable("discord_webhooks", {
+	sellerId: text("seller_id")
+		.primaryKey()
+		.references(() => users.id, { onDelete: "cascade" }),
+	webhookId: text("webhook_id").notNull(),
+	token: text("token").notNull(),
+	/** JSON array of core DISCORD_EVENTS to post. */
+	events: text("events", { mode: "json" }).$type<string[]>().notNull(),
+	/** Discord said the webhook is gone or refused it; nothing is sent until the seller fixes it. */
+	brokenAt: millis("broken_at"),
+	updatedAt: millis("updated_at").notNull(),
+});
+
+export const DISCORD_POST_STATUSES = ["pending", "sent", "skipped", "failed"] as const;
+
+/** One post per event of a sale (DISCORD-delivery): the key makes a redelivered event a no-op. */
+export const discordPosts = sqliteTable(
+	"discord_posts",
+	{
+		key: text("key").primaryKey(),
+		saleId: text("sale_id")
+			.notNull()
+			.references(() => sales.id, { onDelete: "cascade" }),
+		itemId: text("item_id").references(() => items.id, { onDelete: "cascade" }),
+		event: text("event").notNull(),
+		status: text("status", { enum: DISCORD_POST_STATUSES }).notNull().default("pending"),
+		attempts: integer("attempts").notNull().default(0),
+		dueAt: millis("due_at").notNull(),
+		createdAt: millis("created_at").notNull(),
+	},
+	(t) => [index("discord_posts_due").on(t.status, t.dueAt), index("discord_posts_sale").on(t.saleId)],
+);

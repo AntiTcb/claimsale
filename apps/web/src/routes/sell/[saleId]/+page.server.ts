@@ -9,6 +9,7 @@ import { fail, redirect, type RequestEvent } from "@sveltejs/kit";
 import { env } from "cloudflare:workers";
 import { parseLocalDateTime } from "#lib/listing-input.ts";
 import { db, engine, notifyRpc } from "#lib/server/context.ts";
+import { discordSettings, setSalePosts } from "#lib/server/discord.ts";
 import { requestAllowlistInvites, revokeLiveAccess } from "#lib/server/notify-rpc.ts";
 import { runExit } from "#lib/server/runtime.ts";
 import { field } from "#lib/server/forms.ts";
@@ -31,7 +32,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
 	const seller = await requireSeller(event);
 	const saleId = event.params.saleId;
-	const [itemCount, photos, timestamp, active, access, allowlist, itemRows] = await Promise.all([
+	const [itemCount, photos, timestamp, active, access, allowlist, itemRows, discord] = await Promise.all([
 		countItems(db(), saleId),
 		publishPhotoState(db(), saleId, seller.id),
 		findTimestampPhoto(db(), saleId),
@@ -39,11 +40,16 @@ export const load: PageServerLoad = async (event) => {
 		findSaleById(db(), saleId),
 		readAllowlist(db(), saleId),
 		listItems(db(), saleId),
+		discordSettings(db(), seller.id),
 	]);
 	const from = event.url.searchParams.get("from");
 	return {
 		copied: from === "all" || from === "unsold" ? from : null,
 		unsold: access ? await countUnsold(db(), access) : 0,
+		discord: {
+			connected: discord !== null && discord.brokenAt === null,
+			on: access?.discordPosts ?? false,
+		},
 		itemCount,
 		missingPhotos: photos.items.filter((i) => !i.photos.some((s) => s !== "rejected")).length,
 		checkingPhotos: photos.items.filter((i) => !i.photos.includes("approved") && i.photos.includes("pending"))
@@ -164,6 +170,15 @@ export const actions: Actions = {
 		});
 		if (!result.ok) return fail(400, { action: "publish" as const, values, message: result.error.message });
 		return { action: "publish" as const, published: result.value.status };
+	},
+
+	/** @spec DISCORD-per-sale */
+	discord: async (event) => {
+		const seller = await requireSeller(event);
+		const on = field(await event.request.formData(), "on") === "true";
+		const result = await setSalePosts(db(), seller, event.params.saleId, on);
+		if (!result.ok) return fail(400, { action: "discord" as const, message: result.error.message });
+		return { action: "discord" as const, done: true };
 	},
 
 	unpublish: async (event) => {

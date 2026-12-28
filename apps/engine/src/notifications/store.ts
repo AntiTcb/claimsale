@@ -66,10 +66,10 @@ export const loadSaleContext = (
 				// By primary key: CROSS JOIN keeps json_each outside (SQLite would otherwise walk every
 				// item of the sale through the sale_id index).
 				.prepare(
-					"SELECT i.id, i.title FROM json_each(?2) j CROSS JOIN items i ON i.id = j.value WHERE i.sale_id = ?1",
+					"SELECT i.id, i.title, i.units_won >= i.quantity AS sold_out FROM json_each(?2) j CROSS JOIN items i ON i.id = j.value WHERE i.sale_id = ?1",
 				)
 				.bind(saleId, ids(refs.itemIds))
-				.all<{ id: string; title: string }>(),
+				.all<{ id: string; title: string; sold_out: number }>(),
 			db
 				.prepare(
 					"SELECT i.id, i.buyer_id, i.total_cents FROM json_each(?2) j CROSS JOIN invoices i ON i.id = j.value WHERE i.sale_id = ?1",
@@ -90,7 +90,7 @@ export const loadSaleContext = (
 			},
 			sellerName: row.display_name,
 			entries: new Map(entries.results.map((e) => [e.id, { buyerId: e.user_id, kind: e.kind }])),
-			items: new Map(items.results.map((i) => [i.id, { title: i.title }])),
+			items: new Map(items.results.map((i) => [i.id, { title: i.title, soldOut: i.sold_out === 1 }])),
 			invoices: new Map(
 				invoices.results.map((i) => [i.id, { buyerId: i.buyer_id, totalCents: i.total_cents }]),
 			),
