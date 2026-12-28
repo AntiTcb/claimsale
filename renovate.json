@@ -1,11 +1,15 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
-	"baseBranches": ["dev"],
+	"baseBranchPatterns": [
+		"dev"
+	],
 	"schedule": ["before 6am on monday"],
 	"timezone": "America/New_York",
 	"minimumReleaseAge": "3 days",
-	"dependencyDashboard": true,
+	"dependencyDashboard": {
+		"enabled": true
+	},
 	"lockFileMaintenance": { "enabled": true, "schedule": ["before 6am on monday"] },
 	"packageRules": [
 		{ "groupName": "effect", "matchPackageNames": ["effect", "@effect/**"] },
