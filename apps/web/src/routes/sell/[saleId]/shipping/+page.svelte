@@ -88,6 +88,9 @@
 				<input type="checkbox" name="autoRescindOverdue" checked={data.settings.autoRescindOverdue} /> When a payment
 				is overdue, rescind it and pass the items to the next backup automatically
 			</label>
+			<p class="text-sm text-zinc-600 dark:text-zinc-400">
+				With both on, the next buyer's invoice is also sent automatically, with its own payment deadline.
+			</p>
 		</fieldset>
 
 		<fieldset class="flex flex-col gap-3">

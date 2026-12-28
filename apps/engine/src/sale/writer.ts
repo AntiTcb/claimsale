@@ -1372,10 +1372,17 @@ export class SaleWriter {
 		return { ...invoice, saleId: this.saleId };
 	}
 
-	#sendDrafts(work: Work, actor: Actor, saleStatus: SaleStatus, now: Millis): Outcome<unknown[]> {
+	/** Sends every draft with lines, or only those `include` picks. */
+	#sendDrafts(
+		work: Work,
+		actor: Actor,
+		saleStatus: SaleStatus,
+		now: Millis,
+		include: (draft: Invoice) => boolean = () => true,
+	): Outcome<unknown[]> {
 		const events: unknown[] = [];
 		for (const invoice of work.allInvoices()) {
-			if (invoice.status !== "draft" || invoice.lines.length === 0) continue;
+			if (invoice.status !== "draft" || invoice.lines.length === 0 || !include(invoice)) continue;
 			const sent = this.#applyInvoice(
 				work,
 				sendInvoice(invoice, actor, saleStatus, work.sale.settings.paymentDeadline, now),
@@ -1734,6 +1741,7 @@ export class SaleWriter {
 	 * (D13), every line is rescinded for non-payment and passed to the next backup.
 	 *
 	 * @spec SM-6-payment-deadline
+	 * @spec SM-6-promoted-auto-send
 	 */
 	markOverdue(invoiceId: string): Promise<Outcome<InvoiceView>> {
 		return this.#invoiceCommand(invoiceId, true, async (session, work, invoice, now) => {
@@ -1750,6 +1758,7 @@ export class SaleWriter {
 				events: [],
 			});
 			if (work.sale.settings.autoRescindOverdue) {
+				const before = new Set(work.allInvoices().flatMap((i) => i.lines.map((l) => l.entryId)));
 				const rescinded = await this.#rescindForNonpayment(
 					session,
 					work,
@@ -1759,6 +1768,15 @@ export class SaleWriter {
 					now,
 				);
 				if (!rescinded.ok) return rescinded;
+				if (work.sale.settings.autoSendAtClose) {
+					// Only the drafts this promotion added a line to; others wait for the seller.
+					const sent = this.#sendDrafts(work, SYSTEM, work.saleStatus, now, (draft) =>
+						draft.lines.some((l) => !before.has(l.entryId)),
+					);
+					if (!sent.ok) return sent;
+					if (sent.value.length > 0)
+						work.audit({ action: "invoices_sent", actorId: "system", itemId: null, events: sent.value });
+				}
 			}
 			return ok(this.#view(work.invoice(invoiceId)!));
 		});

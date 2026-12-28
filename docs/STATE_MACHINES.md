@@ -293,7 +293,10 @@ stateDiagram-v2
   options are hidden when the subtotal is over the seller's threshold ($20 free / $40 Pro, D15).
 - **When the payment deadline passes,** the seller sees "rescind and pass to next"
   on each line. Automatic rescind is opt-in per sale (D13). When it's on, the
-  `overdue` alarm runs rescind + promote on every line.
+  `overdue` alarm runs rescind + promote on every line. If the sale also has
+  auto-send at close on, the promoted buyers' new invoices are sent at once, each with
+  its own payment deadline, so an item keeps moving down the queue until someone pays.
+  With auto-send off they stay drafts for the seller to review.
 - **`gmv_cents`** is recorded when the invoice becomes `paid`; this feeds the fee ledger later (section 3a).
 
 ---
@@ -572,6 +575,7 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-6-shipping-menu` | The seller's shipping menu has 1–10 options, each with a label and a flat price of $0–$100 in cents and a tracked flag; option IDs stay stable across edits | 6, D15 |
 | `PRESET-seller` | A seller keeps up to 20 named presets of a sale's shipping menu and payment terms (accepted methods, payment deadline, ships-to, auto-send, auto-rescind), private to them. Applying one to a draft, scheduled or live sale copies it, so later changes to the preset never reach a sale; one preset can be the start of every new sale. A 24-hour deadline becomes 48 hours for a free seller | PLAN 4 (Phase 2), D13, D15 |
 | `SM-6-address-snapshot` | "I've paid" needs one of the buyer's saved addresses; the invoice keeps a snapshot (and the shipping option's label), which later address-book edits don't change; the seller sees it only on that buyer's invoices | 6, PLAN 3 (Invoice) |
+| `SM-6-promoted-auto-send` | When automatic rescind passes an overdue invoice's items on and the sale has auto-send at close on, the draft invoices that gained a promoted item are sent at once with a fresh payment deadline; other drafts, and every draft when auto-send is off, wait for the seller | 6, D13, D49, owner decision 2026-12-28 |
 | `SM-6-overdue-rescind` | On an overdue invoice the seller can, in one click, rescind every line for non-payment and pass each item to the next backup | 6, D13 |
 | `LIVE-broadcast` | The sale's live socket sends server time and a snapshot on every (re)connect, then one versioned diff per committed write; writes made outside a command (the web item editor, import batches) send every viewer a fresh snapshot marked `edited`, and the page refetches its item details (also when an item it shows is missing from a snapshot); clients keep each item's highest version | 9, PLAN 5 (Realtime details) |
 | `LIVE-access` | A live socket opens only for a viewer who may see the sale (`SM-2-visibility`, private sales included) and only from the site's own pages; when a sale goes back to draft, or a published private sale's access changes (it becomes private, its password changes or is removed, its invite list is turned off or loses an address), every socket but the seller's is closed and the page checks access again | 2, 9, D5 |
