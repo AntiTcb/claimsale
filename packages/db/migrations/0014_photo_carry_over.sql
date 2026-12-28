@@ -1,0 +1,1 @@
+ALTER TABLE `item_images` ADD `copied_from_image_id` text;

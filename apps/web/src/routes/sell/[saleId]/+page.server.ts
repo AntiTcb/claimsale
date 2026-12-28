@@ -5,7 +5,8 @@ import {
 	MAX_LIVE_DURATION,
 	needsTimestampPhoto,
 } from "@claimsale/core";
-import { fail, redirect } from "@sveltejs/kit";
+import { fail, redirect, type RequestEvent } from "@sveltejs/kit";
+import { env } from "cloudflare:workers";
 import { parseLocalDateTime } from "#lib/listing-input.ts";
 import { db, engine, notifyRpc } from "#lib/server/context.ts";
 import { requestAllowlistInvites, revokeLiveAccess } from "#lib/server/notify-rpc.ts";
@@ -13,6 +14,8 @@ import { runExit } from "#lib/server/runtime.ts";
 import { field } from "#lib/server/forms.ts";
 import { findTimestampPhoto, publishPhotoState } from "#lib/server/images.ts";
 import { countItems, listItems } from "#lib/server/items.ts";
+import { requestPhotoCopies } from "#lib/server/photo-checks.ts";
+import { copySale, countUnsold, type CopyScope } from "#lib/server/relist.ts";
 import {
 	countActiveSales,
 	deleteDraft,
@@ -37,7 +40,10 @@ export const load: PageServerLoad = async (event) => {
 		readAllowlist(db(), saleId),
 		listItems(db(), saleId),
 	]);
+	const from = event.url.searchParams.get("from");
 	return {
+		copied: from === "all" || from === "unsold" ? from : null,
+		unsold: access ? await countUnsold(db(), access) : 0,
 		itemCount,
 		missingPhotos: photos.items.filter((i) => !i.photos.some((s) => s !== "rejected")).length,
 		checkingPhotos: photos.items.filter((i) => !i.photos.includes("approved") && i.photos.includes("pending"))
@@ -68,7 +74,20 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/** @spec SM-4.5-relist — a new draft from this sale's items; the engine copies the photo files. */
+async function copyTo(event: RequestEvent<{ saleId: string }>, scope: CopyScope) {
+	const seller = await requireSeller(event);
+	const result = await copySale(db(), seller, event.params.saleId, scope, Date.now());
+	if (!result.ok) return fail(400, { action: "copy" as const, message: result.error.message });
+	if (result.value.photos > 0)
+		await runExit("web.photos.request_copies", requestPhotoCopies(env.ENGINE, result.value.saleId));
+	return redirect(303, `/sell/${result.value.saleId}?from=${scope}`);
+}
+
 export const actions: Actions = {
+	duplicate: (event) => copyTo(event, "all"),
+	relist: (event) => copyTo(event, "unsold"),
+
 	details: async (event) => {
 		const seller = await requireSeller(event);
 		const sale = await requireOwnSale(seller.id, event.params.saleId);

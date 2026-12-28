@@ -357,6 +357,8 @@ export const itemImages = sqliteTable(
 		height: integer("height"),
 		sortOrder: integer("sort_order").notNull().default(0),
 		status: text("status", { enum: IMAGE_STATUSES }).notNull().default("pending"),
+		/** Relisting (SM-4.5-relist): the approved photo this one repeats; the engine copies the file. */
+		copiedFromImageId: text("copied_from_image_id"),
 		matchImageId: text("match_image_id"),
 		matchDistance: integer("match_distance"),
 		verifiedAt: millis("verified_at"),

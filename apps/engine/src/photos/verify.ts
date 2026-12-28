@@ -6,17 +6,26 @@
 import { type Decoder } from "@claimsale/imagehash/decode";
 import { candidateBands, decideUpload, hashImage, type PhotoVerdict } from "@claimsale/imagehash";
 import { Clock, Data, Effect, Option } from "effect";
-import { findMatches, flagIfRepeatOffender, loadPhoto, rejectUnreadable, saveVerdict } from "./store.ts";
+import {
+	approveCarried,
+	carriedSource,
+	findMatches,
+	flagIfRepeatOffender,
+	loadPhoto,
+	rejectUnreadable,
+	saveVerdict,
+	type PendingPhoto,
+} from "./store.ts";
 
 export interface VerifyDeps {
 	readonly db: D1Database;
-	readonly images: Pick<R2Bucket, "get">;
+	readonly images: Pick<R2Bucket, "get" | "put">;
 	readonly decode: Decoder;
 }
 
 export class PhotoStoreError extends Data.TaggedError("PhotoStoreError")<{ readonly cause: unknown }> {
 	override get message() {
-		return `photo R2 read failed: ${this.cause instanceof Error ? this.cause.message : String(this.cause)}`;
+		return `photo R2 access failed: ${this.cause instanceof Error ? this.cause.message : String(this.cause)}`;
 	}
 }
 
@@ -26,6 +35,7 @@ export const LOOKUP_RADIUS = 1;
 export type VerifyOutcome =
 	| { readonly kind: "skipped"; readonly why: "missing" | "already_decided" }
 	| { readonly kind: "unreadable" }
+	| { readonly kind: "carried" }
 	| { readonly kind: "decided"; readonly verdict: PhotoVerdict; readonly flagged: boolean };
 
 const readObject = (images: VerifyDeps["images"], key: string) =>
@@ -35,6 +45,24 @@ const readObject = (images: VerifyDeps["images"], key: string) =>
 			return object ? new Uint8Array(await object.arrayBuffer()) : undefined;
 		},
 		catch: (cause) => new PhotoStoreError({ cause }),
+	});
+
+/**
+ * Copies the file of a carried-over photo (a relisted item's) and approves it with its
+ * source's verdict. True when that settled the photo; otherwise the normal check runs on
+ * whatever was copied (nothing, if the source is gone: then it is rejected as unreadable).
+ */
+const carryOver = (deps: VerifyDeps, photo: PendingPhoto, now: number) =>
+	Effect.gen(function* () {
+		if (photo.copied_from_image_id === null) return false;
+		const source = yield* carriedSource(deps.db, photo);
+		const bytes = source ? yield* readObject(deps.images, source.r2_key) : undefined;
+		if (!source || !bytes) return false;
+		yield* Effect.tryPromise({
+			try: () => deps.images.put(photo.r2_key, bytes, { httpMetadata: { contentType: source.content_type } }),
+			catch: (cause) => new PhotoStoreError({ cause }),
+		});
+		return yield* approveCarried(deps.db, photo, source.id, now);
 	});
 
 /**
@@ -53,6 +81,10 @@ export const verifyPhoto = (deps: VerifyDeps, imageId: string) =>
 		if (!photo) return { kind: "skipped", why: "missing" } as const;
 		if (photo.status !== "pending") return { kind: "skipped", why: "already_decided" } as const;
 		const now = yield* Clock.currentTimeMillis;
+		if (yield* carryOver(deps, photo, now)) {
+			yield* Effect.logInfo("photo carried over");
+			return { kind: "carried" } as const;
+		}
 		const bytes = yield* readObject(deps.images, photo.r2_key);
 		const decoded = bytes ? yield* Effect.option(Effect.tryPromise(() => deps.decode(bytes))) : Option.none();
 		if (Option.isNone(decoded)) {

@@ -10,8 +10,24 @@ const schema = { ...coreSchema, ...catalog, ...photos, ...messaging };
 export { schema };
 // Query helpers, re-exported so every package uses this package's drizzle-orm
 // (a second copy, e.g. resolved with a different peer set, has incompatible types).
-export { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+export {
+	and,
+	asc,
+	desc,
+	eq,
+	getTableColumns,
+	gt,
+	inArray,
+	isNotNull,
+	isNull,
+	lt,
+	ne,
+	notInArray,
+	or,
+	sql,
+} from "drizzle-orm";
 export type { SQL } from "drizzle-orm";
+export type { SQLiteTable } from "drizzle-orm/sqlite-core";
 
 /**
  * `column IN (values…)` with a single bound parameter (the values as a JSON array), however

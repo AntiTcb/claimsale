@@ -32,10 +32,12 @@ import {
 	type NotifyDeps,
 } from "./notifications/index.ts";
 import {
+	requestCarriedPhotos,
 	requestVerification,
 	requeueStalePhotos,
 	reviewPhoto,
 	workerDecoder,
+	type CarriedPhotosInput,
 	type PhotoReviewInput,
 	type PhotoVerificationInput,
 } from "./photos/index.ts";
@@ -80,7 +82,7 @@ export type { HealthReport } from "./health.ts";
 export type { EngineEnv } from "./env.ts";
 export type { RpcResult, RuntimeCapabilities } from "./runtime.ts";
 export type { TraceProbeInput, TraceProbeResult } from "./trace-probe.ts";
-export type { PhotoReviewInput, PhotoVerificationInput } from "./photos/index.ts";
+export type { CarriedPhotosInput, PhotoReviewInput, PhotoVerificationInput } from "./photos/index.ts";
 export type { InviteRequestInput, MessagePostedInput } from "./notifications/index.ts";
 export type {
 	CatalogSearchHit,
@@ -250,6 +252,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 	/** Queues the duplicate check of a new upload (photo authenticity, WS-F2). */
 	async requestPhotoVerification(input: PhotoVerificationInput): Promise<RpcResult<true>> {
 		return runForRpc(this.env, "engine.photos.request", requestVerification(this.env.NOTIFICATIONS, input));
+	}
+
+	/** Queues the file copies of a relisted sale's photos (SM-4.5-relist). */
+	async requestCarriedPhotos(input: CarriedPhotosInput): Promise<RpcResult<number>> {
+		return runForRpc(this.env, "engine.photos.carry", requestCarriedPhotos(this.env, input));
 	}
 
 	/** An admin approves or rejects a photo held for review; false if it wasn't in review. */

@@ -5,7 +5,7 @@
  */
 import { Clock, Effect, Schema } from "effect";
 import type { EngineEnv } from "../env.ts";
-import { resolveReview, stalePendingPhotos } from "./store.ts";
+import { pendingCarried, resolveReview, stalePendingPhotos } from "./store.ts";
 import { verifyPhoto, type VerifyDeps } from "./verify.ts";
 
 export { verifyPhoto, type VerifyDeps, type VerifyOutcome } from "./verify.ts";
@@ -45,6 +45,26 @@ export const requestVerification = (queue: Queue, input: unknown) =>
 		const { body, contentType } = verifyRequest(imageId);
 		yield* Effect.tryPromise(() => queue.send(body, { contentType }));
 		return true as const;
+	});
+
+export const CarriedPhotosInput = Schema.Struct({ saleId: ImageId });
+export type CarriedPhotosInput = typeof CarriedPhotosInput.Type;
+
+/** A queue `sendBatch` takes at most 100 messages. */
+const QUEUE_BATCH = 100;
+
+/** Queues the copies of a relisted sale's photos (SM-4.5-relist). Returns how many. */
+export const requestCarriedPhotos = (env: Pick<EngineEnv, "DB" | "NOTIFICATIONS">, input: unknown) =>
+	Effect.gen(function* () {
+		const { saleId } = yield* Schema.decodeUnknownEffect(CarriedPhotosInput)(input);
+		const ids = yield* pendingCarried(env.DB, saleId);
+		const batches = Array.from({ length: Math.ceil(ids.length / QUEUE_BATCH) }, (_, i) =>
+			ids.slice(i * QUEUE_BATCH, (i + 1) * QUEUE_BATCH),
+		);
+		yield* Effect.forEach(batches, (batch) =>
+			Effect.tryPromise(() => env.NOTIFICATIONS.sendBatch(batch.map(verifyRequest))),
+		);
+		return ids.length;
 	});
 
 /**

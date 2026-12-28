@@ -227,6 +227,9 @@ The seller's one-click **"Rescind and pass to next"** (D13) is `rescind` followe
 - Items with free units and only open offers: the seller has 24h to accept, then they
   `lost`. *(This uses the same window length as the seller's decision window.)*
 - Items with no entries become `unsold`. A one-click "Relist unsold" creates a new draft sale.
+  It copies the units nobody won, leaving out withdrawn items and any item with a claim or
+  offer still waiting. "Duplicate this sale" copies every item that isn't withdrawn, at its
+  full quantity, from a sale in any status.
 - Open backups stay open until every unit of their item is **paid**, then become `lost`.
 
 ---
@@ -541,6 +544,7 @@ IDs stay in the table, marked ~~struck~~.
 | `IMG-dup-reject` | A photo within the reject distance of another seller's image (any variant) is rejected without revealing the other seller | PLAN 3 (Photo authenticity) |
 | `IMG-dup-review` | A photo in the review band is held for admin review and blocks publishing until resolved | PLAN 3 (Photo authenticity) |
 | `IMG-own-reuse` | Own-photo reuse is allowed only for relisting the same item; blocked across different items | PLAN 3 (Photo authenticity) |
+| `SM-4.5-relist` | Duplicating a sale, or relisting what didn't sell once it closed, makes a new draft with copies of the items, their approved photos and the terms; the first sale doesn't change. Relisting takes only unwon units of items nothing is waiting on; withdrawn items are never copied. Free limits apply to the copy (items, photos per item, visibility, 24-hour deadline, decision window, hidden minimum) | 4.5, PLAN 4 (Phase 2), D65 |
 | `IMG-hash-robust` | Hashes match across resize, recompress, mirror and 90° rotations (property-tested) | TECH_STACK S33 |
 | `IMG-repeat-offender` | Repeated rejected matches flag the account for admin review | PLAN 3 (Photo authenticity) |
 | `TCG-market-placeholder` | The market price appears only as a placeholder and hint for the item's seller; the price is never set without a seller action; market prices are never in buyer-facing responses | PLAN 3, D64 |
