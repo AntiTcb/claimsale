@@ -204,8 +204,8 @@ catalogs:
       specifier: 26.6.4
       version: 26.6.4
     '@types/papaparse':
-      specifier: 5.5.2
-      version: 5.5.2
+      specifier: 5.5.3
+      version: 5.5.3
     '@vitest/browser-playwright':
       specifier: 5.0.3
       version: 5.0.3
@@ -243,8 +243,8 @@ catalogs:
       specifier: 7.0.2003
       version: 7.0.2003
     papaparse:
-      specifier: 5.7.1
-      version: 5.7.1
+      specifier: 5.7.2
+      version: 5.7.2
     read-excel-file:
       specifier: 9.3.17
       version: 9.3.17
@@ -395,7 +395,7 @@ importers:
         version: 0.8.3
       papaparse:
         specifier: 'catalog:'
-        version: 5.7.1
+        version: 5.7.2
       read-excel-file:
         specifier: 'catalog:'
         version: 9.3.17
@@ -429,7 +429,7 @@ importers:
         version: 4.3.3(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@types/papaparse':
         specifier: 'catalog:'
-        version: 5.5.2
+        version: 5.5.3
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.0.3(playwright@1.63.0)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(vitest@5.0.3)
@@ -2311,8 +2311,8 @@ packages:
   '@types/node@26.6.4':
     resolution: {integrity: sha512-ldVPDCzj7fsaGZrLB0NuHuTvJcsNasysBAqMolr/cgxrLd1xbqxIr3XJiPnHHJUCxj5sNF1vnRj9aWnrVh5Jcg==}
 
-  '@types/papaparse@5.5.2':
-    resolution: {integrity: sha512-gFnFp/JMzLHCwRf7tQHrNnfhN4eYBVYYI897CGX4MY1tzY9l2aLkVyx2IlKZ/SAqDbB3I1AOZW5gTMGGsqWliA==}
+  '@types/papaparse@5.5.3':
+    resolution: {integrity: sha512-sIPjMQNgLRk4ZaZHRDv89N9h3017DEVqSLqwjbkvh5Jdv+hgotdaT2U/wRSDbNCqWKOFm8pPWYPBJe3UaxV2mQ==}
 
   '@vitest/browser-playwright@5.0.3':
     resolution: {integrity: sha512-rYBHwIFL/ZtI6dl0rbrAatScXCrvX+TL2BX2AGOigkC1Y6u3rIWw8KMQJJMS4drSa1ksMCmZU2wpgwdE7kqu3g==}
@@ -3040,8 +3040,8 @@ packages:
   pako@0.2.9:
     resolution: {integrity: sha512-NUcwaKxUxWrZLpDG+z/xZaCgQITkA/Dv4V/T6bw7VON6l1Xz/VnrBqrYjZQ12TamKHzITTfOEIYUj48y2KXImA==}
 
-  papaparse@5.7.1:
-    resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
+  papaparse@5.7.2:
+    resolution: {integrity: sha512-yRPSoKeuvndaxIyK7YYBQ0ZA9OvF7DkDIH4PYB5Ro7lUi3nB8hQhqELHlJ1DwyrTa25jORyhyiG0OsN1RbBdhA==}
 
   parse-css-color@0.2.1:
     resolution: {integrity: sha512-bwS/GGIFV3b6KS4uwpzCFj4w297Yl3uqnSgIPsoQkx7GMLROXfMnWvxfNkL0oh8HVhZA4hvJoEoEIqonfJ3BWg==}
@@ -4602,7 +4602,7 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
-  '@types/papaparse@5.5.2':
+  '@types/papaparse@5.5.3':
     dependencies:
       '@types/node': 26.6.4
 
@@ -5272,7 +5272,7 @@ snapshots:
 
   pako@0.2.9: {}
 
-  papaparse@5.7.1: {}
+  papaparse@5.7.2: {}
 
   parse-css-color@0.2.1:
     dependencies:
