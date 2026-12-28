@@ -8,6 +8,7 @@ import {
 	parseNotificationPayload,
 	type EmailStatus,
 	type Listing,
+	type NotificationCategory,
 	type NotificationPayload,
 	type NotificationType,
 	type Recipient,
@@ -166,22 +167,41 @@ export const wantsForProducts = (db: D1Database, productIds: readonly number[]) 
 		}));
 	});
 
-/** Who can be emailed, and which categories they turned off. Users that don't exist are left out. */
+/** How a user can be reached: email (core Recipient) and web push. */
+export interface Person extends Recipient {
+	readonly hasDevice: boolean;
+	readonly pushOff: ReadonlySet<NotificationCategory>;
+}
+
+/** Who can be emailed or pushed to, and which categories they turned off. Users that don't exist are left out. */
 export const recipients = (db: D1Database, userIds: readonly string[]) =>
 	d1("recipients", async () => {
-		const out = new Map<string, Recipient>();
+		const out = new Map<string, Person>();
 		const unique = [...new Set(userIds)];
 		for (let i = 0; i < unique.length; i += 500) {
 			const { results } = await db
 				.prepare(
-					`SELECT u.id, u.email_verified, p.email_off FROM users u
+					`SELECT u.id, u.email_verified, p.email_off, p.push_off,
+						EXISTS (SELECT 1 FROM push_subscriptions d WHERE d.user_id = u.id) AS has_device
+					FROM users u
 					LEFT JOIN notification_preferences p ON p.user_id = u.id
 					WHERE u.id IN (SELECT value FROM json_each(?1))`,
 				)
 				.bind(ids(unique.slice(i, i + 500)))
-				.all<{ id: string; email_verified: number; email_off: string | null }>();
+				.all<{
+					id: string;
+					email_verified: number;
+					email_off: string | null;
+					push_off: string | null;
+					has_device: number;
+				}>();
 			for (const r of results)
-				out.set(r.id, { emailVerified: r.email_verified === 1, emailOff: parseEmailOff(r.email_off) });
+				out.set(r.id, {
+					emailVerified: r.email_verified === 1,
+					emailOff: parseEmailOff(r.email_off),
+					pushOff: parseEmailOff(r.push_off),
+					hasDevice: r.has_device === 1,
+				});
 		}
 		return out;
 	});
@@ -194,7 +214,16 @@ export interface NewNotification {
 	readonly dedupeKey: string;
 	readonly emailStatus: EmailStatus;
 	readonly emailDueAt: number | null;
+	readonly pushStatus: "pending" | "batched" | null;
+	readonly pushDueAt: number | null;
 	readonly createdAt: number;
+}
+
+interface InsertedNotification {
+	id: string;
+	user_id: string;
+	email_status: string;
+	push_status: string | null;
 }
 
 /**
@@ -203,16 +232,16 @@ export interface NewNotification {
  */
 export const insertNotifications = (db: D1Database, rows: readonly NewNotification[]) =>
 	d1("insert notifications", async () => {
-		const inserted: Array<{ id: string; user_id: string; email_status: string }> = [];
+		const inserted: InsertedNotification[] = [];
 		for (let i = 0; i < rows.length; i += BATCH) {
-			const results = await db.batch<{ id: string; user_id: string; email_status: string }>(
+			const results = await db.batch<InsertedNotification>(
 				rows.slice(i, i + BATCH).map((r) =>
 					db
 						.prepare(
 							`INSERT OR IGNORE INTO notifications
-								(id, user_id, type, payload, read_at, created_at, dedupe_key, email_status, email_due_at, email_attempts)
-							VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, 0)
-							RETURNING id, user_id, email_status`,
+								(id, user_id, type, payload, read_at, created_at, dedupe_key, email_status, email_due_at, email_attempts, push_status, push_due_at)
+							VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?6, ?7, ?8, 0, ?9, ?10)
+							RETURNING id, user_id, email_status, push_status`,
 						)
 						.bind(
 							r.id,
@@ -223,6 +252,8 @@ export const insertNotifications = (db: D1Database, rows: readonly NewNotificati
 							r.dedupeKey,
 							r.emailStatus,
 							r.emailDueAt,
+							r.pushStatus,
+							r.pushDueAt,
 						),
 				),
 			);

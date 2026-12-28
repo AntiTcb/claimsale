@@ -13,6 +13,7 @@
 		"db:migrate:local": "wrangler d1 migrations apply DB --local"
 	},
 	"dependencies": {
+		"@block65/webcrypto-web-push": "catalog:",
 		"@claimsale/core": "workspace:*",
 		"@claimsale/db": "workspace:*",
 		"@claimsale/emails": "workspace:*",

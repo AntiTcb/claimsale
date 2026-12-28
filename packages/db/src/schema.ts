@@ -633,6 +633,9 @@ export const notifications = sqliteTable(
 		emailedAt: millis("emailed_at"),
 		/** Failed sends so far; the email is given up (`failed`) after a few. */
 		emailAttempts: integer("email_attempts").notNull().default(0),
+		/** Web push: `pending` | `batched` | `sent` | `skipped` | `failed` (core PushStatus); null: not pushed. */
+		pushStatus: text("push_status"),
+		pushDueAt: millis("push_due_at"),
 	},
 	(t) => [
 		index("notifications_user_created").on(t.userId, t.createdAt),
@@ -642,6 +645,9 @@ export const notifications = sqliteTable(
 		index("notifications_user_unread")
 			.on(t.userId)
 			.where(sql`${t.readAt} IS NULL`),
+		index("notifications_push_due")
+			.on(t.userId, t.pushDueAt)
+			.where(sql`${t.pushStatus} IN ('pending', 'batched')`),
 		index("notifications_email_due")
 			.on(t.emailStatus, t.emailDueAt)
 			.where(sql`${t.emailStatus} IN ('pending', 'batched')`),

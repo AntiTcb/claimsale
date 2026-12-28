@@ -7,7 +7,7 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
-import { items, sales, users } from "./schema.ts";
+import { items, sales, sessions, users } from "./schema.ts";
 
 /**
  * Notifications and messaging (milestone 9, WS-K; PLAN §3 "Messaging", §5 "Notifications").
@@ -27,8 +27,39 @@ export const notificationPreferences = sqliteTable("notification_preferences", {
 		.$type<string[]>()
 		.notNull()
 		.default(sql`'[]'`),
+	/** The same for web push (PUSH-preferences). */
+	pushOff: text("push_off", { mode: "json" })
+		.$type<string[]>()
+		.notNull()
+		.default(sql`'[]'`),
 	updatedAt: millis("updated_at").notNull(),
 });
+
+/**
+ * A browser that gets web push (PUSH-session). Tied to the session it was turned on in, so
+ * signing out of a shared device ends it. The endpoint lets anyone holding our key push: never logged.
+ */
+export const pushSubscriptions = sqliteTable(
+	"push_subscriptions",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		sessionId: text("session_id")
+			.notNull()
+			.references(() => sessions.id, { onDelete: "cascade" }),
+		endpoint: text("endpoint").notNull().unique(),
+		/** The browser's public key and shared secret (base64url), for encrypting to it. */
+		p256dh: text("p256dh").notNull(),
+		auth: text("auth").notNull(),
+		createdAt: millis("created_at").notNull(),
+	},
+	(t) => [
+		index("push_subscriptions_user").on(t.userId, t.createdAt),
+		index("push_subscriptions_session").on(t.sessionId),
+	],
+);
 
 /** One conversation per buyer per sale (D18, MSG-one-conversation). */
 export const conversations = sqliteTable(

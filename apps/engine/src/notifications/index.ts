@@ -10,6 +10,7 @@
  * - `notify_deliver`    send the due emails of these notifications (fan-out chunks, message nudges)
  * - `notify_digest`     send a seller's digest (sent with a delay of SELLER_DIGEST_WINDOW)
  * - `discord_deliver`   post a sale's news to its seller's Discord webhook (discord.ts)
+ * - `push_deliver`      push what is due to these users' devices (push.ts)
  * - `allowlist_invites` email a private sale's invite list (deferred from WS-A)
  *
  * A buyer's wins are never emailed on their own: the invoice email lists them, once the
@@ -22,6 +23,7 @@ import {
 	invoiceEmailCopy,
 	MESSAGE_EMAIL_DELAY,
 	notificationsForSaleEvents,
+	pushPlan,
 	referencedIds,
 	SELLER_DIGEST_WINDOW,
 	sellerDigest,
@@ -32,7 +34,9 @@ import { digestEmail, inviteEmail, notificationEmail } from "@claimsale/emails";
 import { Clock, Effect, Schema } from "effect";
 import { uuidv7 } from "uuidv7";
 import { Mailer } from "../mailer.ts";
+import type { VapidKeys } from "@block65/webcrypto-web-push";
 import { deliverDiscord, queueDiscordPosts, sweepDiscord } from "./discord.ts";
+import { deliverPushes, queuePushes, sweepPushes } from "./push.ts";
 import {
 	claimDigest,
 	claimDuePending,
@@ -67,6 +71,8 @@ export interface NotifyDeps {
 	readonly queue: Pick<Queue, "send" | "sendBatch">;
 	/** The web app's origin for links in email; empty gives site-relative links. */
 	readonly siteUrl: string;
+	/** Our web push keys; without them nothing is pushed and the pages don't offer it. */
+	readonly push?: VapidKeys | undefined;
 }
 
 const traceparent = Schema.optional(Schema.String);
@@ -103,7 +109,14 @@ export const DiscordDeliverMessage = Schema.Struct({
 	traceparent,
 });
 
+export const PushDeliverMessage = Schema.Struct({
+	kind: Schema.Literal("push_deliver"),
+	user_ids: Schema.Array(Schema.String),
+	traceparent,
+});
+
 export const NotificationQueueMessage = Schema.Union([
+	PushDeliverMessage,
 	DiscordDeliverMessage,
 	SaleEventsMessage,
 	NotifyDeliverMessage,
@@ -150,6 +163,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 			const recipient = people.get(draft.userId);
 			if (!recipient) continue;
 			const plan = emailPlan(draft.type, recipient, now, draft.holdForInvoice);
+			const push = deps.push ? pushPlan(draft.type, recipient, now, draft.holdForInvoice) : null;
 			rows.push({
 				id: uuidv7(),
 				userId: draft.userId,
@@ -158,6 +172,8 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 				dedupeKey: draft.dedupeKey,
 				emailStatus: plan.status,
 				emailDueAt: plan.status === "pending" ? (plan.dueAt ?? now) : plan.dueAt,
+				pushStatus: push?.status ?? null,
+				pushDueAt: push?.dueAt ?? null,
 				createdAt: now,
 			});
 		}
@@ -177,6 +193,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 				),
 			);
 		}
+		yield* queuePushes(deps, inserted);
 		yield* Effect.logInfo("notifications written").pipe(
 			Effect.annotateLogs({ drafts: drafts.length, inserted: inserted.length, digests: batchedBy.size }),
 		);
@@ -588,6 +605,8 @@ function programFor(
 			return sendDigest(deps, body.user_id);
 		case "discord_deliver":
 			return deliverDiscord(deps, body.sale_id);
+		case "push_deliver":
+			return deliverPushes(deps, body.user_ids);
 		case "allowlist_invites":
 			return sendInvites(deps, body.sale_id).pipe(
 				Effect.flatMap((r) => (r.failed > 0 ? Effect.fail(new Error("some invites failed")) : Effect.void)),
@@ -627,6 +646,7 @@ export const sweepNotifications = (deps: NotifyDeps) =>
 		let digests = 0;
 		for (const userId of users) if (yield* sendDigest(deps, userId)) digests++;
 		yield* sweepDiscord(deps);
+		yield* sweepPushes(deps);
 		yield* Effect.logInfo("notification sweep").pipe(Effect.annotateLogs({ ...emails, digests }));
 		return { ...emails, digests };
 	});

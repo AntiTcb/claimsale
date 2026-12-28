@@ -421,6 +421,16 @@ describe("D1 migrations (expand/contract)", () => {
 			);
 	});
 
+	it("0017_web_push only adds a table, indexes and nullable or defaulted columns (expand step)", () => {
+		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0017_"));
+		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
+		expect(statements).toHaveLength(8);
+		for (const statement of statements)
+			expect(statement).toMatch(
+				/^(CREATE (UNIQUE )?(TABLE|INDEX) |ALTER TABLE `notifications` ADD `push_\w+` \w+;?$|ALTER TABLE `notification_preferences` ADD `push_off` text DEFAULT '\[\]' NOT NULL;?$)/i,
+			);
+	});
+
 	it("seed the launch games, enabled, with their TCGplayer category IDs", async () => {
 		const { results } = await env.DB.prepare(
 			"SELECT id, tcgplayer_category_id FROM games WHERE id IN ('yugioh', 'pokemon', 'mtg', 'riftbound') ORDER BY sort_order",

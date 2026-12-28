@@ -120,6 +120,13 @@
       "when": 1798445264877,
       "tag": "0016_discord_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798445810352,
+      "tag": "0017_web_push",
+      "breakpoints": true
     }
   ]
 }

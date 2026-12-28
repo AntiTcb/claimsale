@@ -397,6 +397,18 @@ Auth slice 2 (S41), owner steps before production can sign people up:
       workflows the same way. Until then staging uses the test key and **production has email
       sign-up turned off**.
 
+Web push (S14), owner steps to turn it on (until then nothing is pushed and pages don't offer it):
+- [ ] Make one VAPID key pair per environment with `pnpm dlx web-push generate-vapid-keys`. Keep
+      it: browsers subscribe to that key, so changing it means everyone has to turn push on again.
+- [ ] In `apps/engine`, `wrangler secret put VAPID_PUBLIC_KEY --env staging`, then the same for
+      `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` address push services can reach you at).
+      Repeat with `--env production`. Locally they go in `apps/engine/.dev.vars`.
+- [ ] Turn push on in `/me/notifications` on a real phone and a desktop browser. On iPhone the site
+      has to be added to the home screen first. Staging's Access login covers the service worker too.
+- [ ] Replace the placeholder icons in `apps/web/static/icons` with the real logo.
+
+Discord posts (D19, D71) need no key of ours: each Pro seller pastes their own webhook URL.
+
 Sales and items (WS-A), owner steps before the web Worker can deploy:
 - [x] Create the R2 buckets `claimsale-images-staging`, `claimsale-images` (production) and
       `claimsale-images-preview` (shared by every PR pair; keys start with the sale ID). They stay

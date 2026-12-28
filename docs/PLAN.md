@@ -704,7 +704,9 @@ comments         id, item_id, user_id, parent_id, body, created_at, deleted_at
 follows          follower_id, seller_id
 blocks           seller_id, blocked_user_id, reason
 notifications    id, user_id, type, payload JSON, read_at, created_at
-push_subscriptions  id, user_id, endpoint, keys JSON
+push_subscriptions  id, user_id, session_id, endpoint, p256dh, auth, created_at
+                 -- notifications gain: push_status, push_due_at
+                 -- notification_preferences gains: push_off JSON
 discord_webhooks seller_id, webhook_id, token, events JSON, broken_at
 discord_posts    key, sale_id, item_id, event, status, attempts, due_at
                  -- sales gain: discord_posts (off unless the seller turns it on)

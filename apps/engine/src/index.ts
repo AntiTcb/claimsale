@@ -296,6 +296,15 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 		);
 	}
 
+	/**
+	 * The key browsers subscribe to web push with; null while push isn't set up.
+	 *
+	 * @spec PUSH-off
+	 */
+	async pushPublicKey(): Promise<string | null> {
+		return vapidKeys(this.env)?.publicKey ?? null;
+	}
+
 	/** Posts a hello to the seller's own webhook, so they see it works (DISCORD-delivery). */
 	async testDiscord(input: DiscordTestInput): Promise<RpcResult<DiscordTestResult>> {
 		return runForRpc(this.env, "engine.discord.test", testDiscord(notifyDeps(this.env), input));
@@ -503,5 +512,18 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 }
 
 function notifyDeps(env: EngineEnv): NotifyDeps {
-	return { db: env.DB, queue: env.NOTIFICATIONS, siteUrl: env.SITE_URL.replace(/\/+$/, "") };
+	return {
+		db: env.DB,
+		queue: env.NOTIFICATIONS,
+		siteUrl: env.SITE_URL.replace(/\/+$/, ""),
+		push: vapidKeys(env),
+	};
+}
+
+/** Our web push keys, or undefined while any is missing: then push is off (PUSH-off). */
+function vapidKeys(env: EngineEnv): NotifyDeps["push"] {
+	const publicKey = optionalSecret(env, "VAPID_PUBLIC_KEY");
+	const privateKey = optionalSecret(env, "VAPID_PRIVATE_KEY");
+	const subject = optionalSecret(env, "VAPID_SUBJECT");
+	return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : undefined;
 }

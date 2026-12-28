@@ -9,6 +9,8 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			adapter: adapter(),
+			// TECH_STACK S14: only for web push, so it is registered when someone turns push on.
+			serviceWorker: { register: false },
 			compilerOptions: { experimental: { async: true } },
 			// TECH_STACK S2: remote functions, wrapped in our own layer when first used.
 			experimental: { remoteFunctions: true },
