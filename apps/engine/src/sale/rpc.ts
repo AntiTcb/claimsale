@@ -167,6 +167,16 @@ export const MarkPaidInput = Schema.Struct({
 });
 export type MarkPaidInput = typeof MarkPaidInput.Type;
 
+/** A discount (negative) or an extra charge on an invoice; core checks the rules (SM-6-adjustment). */
+export const AdjustInvoiceInput = Schema.Struct({
+	saleId: Id,
+	invoiceId: Id,
+	sellerId: Id,
+	adjustmentCents: Schema.Int,
+	reason: Schema.String.check(Schema.isMaxLength(500)),
+});
+export type AdjustInvoiceInput = typeof AdjustInvoiceInput.Type;
+
 const Tracking = Schema.Struct({
 	carrier: Schema.String.check(Schema.isMaxLength(40)),
 	number: Schema.String.check(Schema.isMaxLength(64)),

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { EXPORT_KIND_LABELS, EXPORT_KINDS } from "@claimsale/core";
+	import { EXPORT_KIND_LABELS, EXPORT_KINDS, exportFormatAllowed, type ExportKind } from "@claimsale/core";
 	import { enhance } from "$app/forms";
 	import { invalidateAll } from "$app/navigation";
 	import { onMount } from "svelte";
@@ -10,6 +10,12 @@
 	const dates = useDates();
 	const running = $derived(data.jobs.some((j) => j.status === "running"));
 	const at = (ms: number | null) => (ms === null ? "" : dates(ms));
+	let kind = $state<ExportKind>("items");
+	const xlsx = $derived(exportFormatAllowed(kind, "xlsx"));
+	const kindLabel = (job: { kind: ExportKind | "account" }) =>
+		job.kind === "account" ? "Account data" : EXPORT_KIND_LABELS[job.kind];
+	const saleLabel = (job: { kind: string; saleTitle: string | null }) =>
+		job.kind === "account" ? "everything" : (job.saleTitle ?? "Deleted sale");
 	const STATUS = { running: "Preparing…", ready: "Ready", failed: "Failed", expired: "Expired" } as const;
 	const fieldClass =
 		"rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
@@ -44,7 +50,14 @@
 	{#if data.sales.length === 0}
 		<p class="mt-6">You have no sales to export yet.</p>
 	{:else}
-		<form method="POST" use:enhance class="mt-6 flex flex-wrap items-end gap-3">
+		<form
+			method="POST"
+			action="?/sale"
+			use:enhance={() =>
+				({ update }) =>
+					update({ reset: false })}
+			class="mt-6 flex flex-wrap items-end gap-3"
+		>
 			<div class="flex flex-col gap-1">
 				<label for="export-sale" class="text-sm font-medium">Sale</label>
 				<select id="export-sale" name="saleId" class={fieldClass}>
@@ -55,17 +68,35 @@
 			</div>
 			<div class="flex flex-col gap-1">
 				<label for="export-kind" class="text-sm font-medium">Export</label>
-				<select id="export-kind" name="kind" class={fieldClass}>
-					{#each EXPORT_KINDS as kind (kind)}<option value={kind}>{EXPORT_KIND_LABELS[kind]}</option>{/each}
+				<select id="export-kind" name="kind" bind:value={kind} class={fieldClass}>
+					{#each EXPORT_KINDS as option (option)}<option value={option}>{EXPORT_KIND_LABELS[option]}</option
+						>{/each}
+				</select>
+			</div>
+			<div class="flex flex-col gap-1">
+				<label for="export-format" class="text-sm font-medium">File type</label>
+				<select id="export-format" name="format" class={fieldClass}>
+					<option value="csv">CSV</option>
+					{#if xlsx}<option value="xlsx">Excel (XLSX)</option>{/if}
 				</select>
 			</div>
 			<button
 				type="submit"
-				class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
-				>Export CSV</button
+				class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">Export</button
 			>
 		</form>
 	{/if}
+
+	<h2 class="mt-10 text-lg font-semibold">All your data</h2>
+	<p class="mt-2 text-zinc-600 dark:text-zinc-300">
+		A ZIP of JSON files with your sales, items, claims and offers, invoices, messages and feedback, from both
+		selling and buying.
+	</p>
+	<form method="POST" action="?/account" use:enhance class="mt-3">
+		<button type="submit" class="rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700"
+			>Export account data</button
+		>
+	</form>
 
 	<h2 class="mt-10 text-lg font-semibold">Recent exports</h2>
 	{#if data.jobs.length === 0}
@@ -74,14 +105,14 @@
 		<ul class="mt-3 flex flex-col gap-2" aria-live="polite">
 			{#each data.jobs as job (job.id)}
 				<li class="rounded-md border border-zinc-200 p-3 dark:border-zinc-800" data-testid="export-job">
-					<span class="font-medium">{EXPORT_KIND_LABELS[job.kind]}</span> · {job.saleTitle ?? "Deleted sale"} ·
+					<span class="font-medium">{kindLabel(job)}</span> ({job.format.toUpperCase()}) · {saleLabel(job)} ·
 					{at(job.createdAt)} · <span>{STATUS[job.status]}</span>
 					{#if job.status === "ready"}
 						· <a class="underline" href="/sell/exports/{job.id}" download
-							>Download{" "}<span class="sr-only">{EXPORT_KIND_LABELS[job.kind]} for {job.saleTitle}</span></a
+							>Download{" "}<span class="sr-only">{kindLabel(job)} for {saleLabel(job)}</span></a
 						>
 						<span class="text-sm text-zinc-600 dark:text-zinc-400"
-							>({job.rowCount} rows, until {at(job.expiresAt)})</span
+							>({job.rowCount} {job.kind === "account" ? "records" : "rows"}, until {at(job.expiresAt)})</span
 						>
 					{/if}
 				</li>

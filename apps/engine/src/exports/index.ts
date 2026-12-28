@@ -1,12 +1,15 @@
 import {
 	encodeCsv,
+	EXPORT_FORMATS,
 	EXPORT_KINDS,
+	exportFormatAllowed,
 	exportExpiresAt,
 	invoiceNumberLabel,
 	itemsExport,
 	ordersExport,
 	shippingExport,
 	tableRows,
+	type ExportFormat,
 	type ExportItem,
 	type ExportKind,
 	type InvoiceStatus,
@@ -21,12 +24,14 @@ import type { EngineEnv } from "../env.ts";
 import { toExisting, type ItemImportRow } from "../sale/import.ts";
 import { rowsOf } from "../sale/rows.ts";
 import { parseJson } from "../sale/settings.ts";
+import { accountExport } from "./account.ts";
+import { encodeXlsx, XLSX_TYPE } from "./xlsx.ts";
 
 /**
  * Seller exports (PLAN §3c.2): the request writes an `io_jobs` row and its audit row,
  * then queues an `export_job` message on the engine's existing queue (no new queue to
- * provision). The consumer builds the CSV from D1 and stores it in the IMAGES bucket
- * under `exports/<seller>/<job>.csv` (private; the web Worker serves it to the seller
+ * provision). The consumer builds the file from D1 (CSV or XLSX, or a ZIP of JSON for the
+ * whole account) and stores it in the IMAGES bucket under `exports/<seller>/<job>.<ext>` (private; the web Worker serves it to the seller
  * only). Links work for 24h (IO-export-expiry); the cron sweep deletes expired files.
  */
 
@@ -44,8 +49,13 @@ export const ExportRequestInput = Schema.Struct({
 	saleId: Id,
 	sellerId: Id,
 	kind: Schema.Literals(EXPORT_KINDS),
+	/** Absent from a web Worker older than XLSX exports. */
+	format: Schema.optional(Schema.Literals(EXPORT_FORMATS)),
 });
 export type ExportRequestInput = typeof ExportRequestInput.Type;
+
+export const AccountExportInput = Schema.Struct({ userId: Id });
+export type AccountExportInput = typeof AccountExportInput.Type;
 
 export type ExportRequestOutcome =
 	| { readonly ok: true; readonly value: { readonly jobId: string } }
@@ -68,67 +78,69 @@ const LAYOUT: Readonly<Record<ExportKind, string | null>> = {
 	shipping_generic: "generic",
 };
 
-export const exportKey = (sellerId: string, jobId: string) => `exports/${sellerId}/${jobId}.csv`;
+export const exportKey = (sellerId: string, jobId: string, extension: "csv" | "xlsx" | "zip" = "csv") =>
+	`exports/${sellerId}/${jobId}.${extension}`;
+
+const refused = (code: string, message: string): ExportRequestOutcome => ({
+	ok: false,
+	error: { code, message },
+});
 
 class ExportStoreError extends Data.TaggedError("ExportStoreError")<{ readonly cause: unknown }> {}
 
 const attempt = <A>(thunk: () => Promise<A>) =>
 	Effect.tryPromise({ try: thunk, catch: (cause) => new ExportStoreError({ cause }) });
 
-/**
- * A seller asks for an export of one of their sales.
- *
- * @spec IO-export-expiry — every export is audit-logged (who, when, which sale) as it is requested.
- */
-export const requestExport = (env: Pick<EngineEnv, "DB" | "NOTIFICATIONS">, input: unknown) =>
+type RequestEnv = Pick<EngineEnv, "DB" | "NOTIFICATIONS">;
+
+const tooMany = (db: D1Database, sellerId: string) =>
+	attempt(async () => {
+		const running = await db
+			.prepare(
+				"SELECT count(*) AS n FROM io_jobs WHERE seller_id = ?1 AND status = 'applying' AND kind LIKE 'export_%'",
+			)
+			.bind(sellerId)
+			.first<{ n: number }>();
+		return (running?.n ?? 0) >= MAX_RUNNING_EXPORTS;
+	});
+
+/** Writes the job and its audit row, then queues the build; a job that can't be queued is failed. */
+const startJob = (
+	env: RequestEnv,
+	job: {
+		readonly ownerId: string;
+		readonly saleId: string | null;
+		readonly jobKind: string;
+		readonly format: string;
+		readonly layout: string | null;
+		/** What the audit row and the log call it. */
+		readonly kind: string;
+	},
+) =>
 	Effect.gen(function* () {
-		const { saleId, sellerId, kind } = yield* Schema.decodeUnknownEffect(ExportRequestInput)(input);
-		const now = yield* Clock.currentTimeMillis;
 		const db = env.DB;
-		const sale = yield* attempt(() =>
-			db
-				.prepare("SELECT id FROM sales WHERE id = ?1 AND seller_id = ?2 AND status != 'deleted'")
-				.bind(saleId, sellerId)
-				.first<{ id: string }>(),
-		);
-		if (!sale) {
-			const missing: ExportRequestOutcome = {
-				ok: false,
-				error: { code: "not_found", message: "No such sale" },
-			};
-			return missing;
-		}
-		const running = yield* attempt(() =>
-			db
-				.prepare(
-					"SELECT count(*) AS n FROM io_jobs WHERE seller_id = ?1 AND status = 'applying' AND kind LIKE 'export_%'",
-				)
-				.bind(sellerId)
-				.first<{ n: number }>(),
-		);
-		if ((running?.n ?? 0) >= MAX_RUNNING_EXPORTS) {
-			const busy: ExportRequestOutcome = {
-				ok: false,
-				error: {
-					code: "too_many_exports",
-					message: "A few exports are still running. Try again in a minute.",
-				},
-			};
-			return busy;
-		}
+		if (yield* tooMany(db, job.ownerId))
+			return refused("too_many_exports", "A few exports are still running. Try again in a minute.");
+		const now = yield* Clock.currentTimeMillis;
 		const jobId = uuidv7();
 		yield* attempt(() =>
 			db.batch([
 				db
 					.prepare(
-						"INSERT INTO io_jobs (id, seller_id, sale_id, kind, status, format, layout, created_at) VALUES (?1, ?2, ?3, ?4, 'applying', 'csv', ?5, ?6)",
+						"INSERT INTO io_jobs (id, seller_id, sale_id, kind, status, format, layout, created_at) VALUES (?1, ?2, ?3, ?4, 'applying', ?5, ?6, ?7)",
 					)
-					.bind(jobId, sellerId, saleId, JOB_KIND[kind], LAYOUT[kind], now),
+					.bind(jobId, job.ownerId, job.saleId, job.jobKind, job.format, job.layout, now),
 				db
 					.prepare(
 						"INSERT INTO audit_log (id, sale_id, item_id, actor_id, action, data, created_at) VALUES (?1, ?2, NULL, ?3, 'export_requested', ?4, ?5)",
 					)
-					.bind(uuidv7(), saleId, sellerId, JSON.stringify({ input: { jobId, kind } }), now),
+					.bind(
+						uuidv7(),
+						job.saleId,
+						job.ownerId,
+						JSON.stringify({ input: { jobId, kind: job.kind, format: job.format } }),
+						now,
+					),
 			]),
 		);
 		const sent = yield* Effect.exit(
@@ -148,10 +160,60 @@ export const requestExport = (env: Pick<EngineEnv, "DB" | "NOTIFICATIONS">, inpu
 			return yield* Effect.failCause(sent.cause);
 		}
 		yield* Effect.logInfo("export requested").pipe(
-			Effect.annotateLogs({ job_id: jobId, sale_id: saleId, kind }),
+			Effect.annotateLogs({ job_id: jobId, sale_id: job.saleId, kind: job.kind, format: job.format }),
 		);
 		const outcome: ExportRequestOutcome = { ok: true, value: { jobId } };
 		return outcome;
+	});
+
+/**
+ * A seller asks for an export of one of their sales.
+ *
+ * @spec IO-export-expiry — every export is audit-logged (who, when, which sale) as it is requested.
+ * @spec IO-export-formats
+ */
+export const requestExport = (env: RequestEnv, input: unknown) =>
+	Effect.gen(function* () {
+		const {
+			saleId,
+			sellerId,
+			kind,
+			format = "csv",
+		} = yield* Schema.decodeUnknownEffect(ExportRequestInput)(input);
+		if (!exportFormatAllowed(kind, format))
+			return refused("invalid_format", "Shipping label files come as CSV only");
+		const sale = yield* attempt(() =>
+			env.DB.prepare("SELECT id FROM sales WHERE id = ?1 AND seller_id = ?2 AND status != 'deleted'")
+				.bind(saleId, sellerId)
+				.first<{ id: string }>(),
+		);
+		if (!sale) return refused("not_found", "No such sale");
+		return yield* startJob(env, {
+			ownerId: sellerId,
+			saleId,
+			jobKind: JOB_KIND[kind],
+			format,
+			layout: LAYOUT[kind],
+			kind,
+		});
+	});
+
+/**
+ * Someone asks for everything ClaimSale holds about their selling and buying.
+ *
+ * @spec IO-export-account
+ */
+export const requestAccountExport = (env: RequestEnv, input: unknown) =>
+	Effect.gen(function* () {
+		const { userId } = yield* Schema.decodeUnknownEffect(AccountExportInput)(input);
+		return yield* startJob(env, {
+			ownerId: userId,
+			saleId: null,
+			jobKind: "export_account",
+			format: "json",
+			layout: null,
+			kind: "account",
+		});
 	});
 
 // ---------------------------------------------------------------------------
@@ -163,6 +225,7 @@ interface JobRow {
 	readonly sale_id: string | null;
 	readonly kind: string;
 	readonly layout: string | null;
+	readonly format: string | null;
 	readonly status: string;
 }
 
@@ -312,24 +375,48 @@ export interface ExportDeps {
 	readonly bucket: R2Bucket;
 }
 
+interface BuiltFile {
+	readonly body: string | Uint8Array;
+	readonly extension: "csv" | "xlsx" | "zip";
+	readonly contentType: string;
+	readonly rows: number;
+}
+
+/** The job's file, or null for a job this Worker can't build. */
+async function buildFile(db: D1Database, job: JobRow, now: Millis): Promise<BuiltFile | null> {
+	if (job.kind === "export_account") {
+		const { zip, rows } = await accountExport(db, job.seller_id, now);
+		return { body: zip, extension: "zip", contentType: "application/zip", rows };
+	}
+	const kind = exportKindOf(job);
+	if (kind === null || job.sale_id === null) return null;
+	const table = await exportTable(db, kind, job.sale_id);
+	const format: ExportFormat = job.format === "xlsx" ? "xlsx" : "csv";
+	return format === "xlsx"
+		? { body: encodeXlsx(table), extension: "xlsx", contentType: XLSX_TYPE, rows: table.rows.length }
+		: {
+				body: encodeCsv(tableRows(table)),
+				extension: "csv",
+				contentType: "text/csv; charset=utf-8",
+				rows: table.rows.length,
+			};
+}
+
 /** Builds one export and stores it. A job that is no longer running is skipped. */
 export const runExportJob = (deps: ExportDeps, jobId: string, now: Millis) =>
 	Effect.gen(function* () {
 		const job = yield* attempt(() =>
 			deps.db
-				.prepare("SELECT id, seller_id, sale_id, kind, layout, status FROM io_jobs WHERE id = ?1")
+				.prepare("SELECT id, seller_id, sale_id, kind, layout, format, status FROM io_jobs WHERE id = ?1")
 				.bind(jobId)
 				.first<JobRow>(),
 		);
-		const kind = job ? exportKindOf(job) : null;
-		if (!job || job.status !== "applying" || kind === null || job.sale_id === null) return "skipped" as const;
-		const saleId = job.sale_id;
-		const table = yield* attempt(() => exportTable(deps.db, kind, saleId));
-		const key = exportKey(job.seller_id, job.id);
+		if (!job || job.status !== "applying") return "skipped" as const;
+		const file = yield* attempt(() => buildFile(deps.db, job, now));
+		if (file === null) return "skipped" as const;
+		const key = exportKey(job.seller_id, job.id, file.extension);
 		yield* attempt(() =>
-			deps.bucket.put(key, encodeCsv(tableRows(table)), {
-				httpMetadata: { contentType: "text/csv; charset=utf-8" },
-			}),
+			deps.bucket.put(key, file.body, { httpMetadata: { contentType: file.contentType } }),
 		);
 		yield* attempt(() =>
 			deps.db
@@ -337,11 +424,11 @@ export const runExportJob = (deps: ExportDeps, jobId: string, now: Millis) =>
 					`UPDATE io_jobs SET status = 'done', result_key = ?2, row_count = ?3, finished_at = ?4, expires_at = ?5
 					WHERE id = ?1 AND status = 'applying'`,
 				)
-				.bind(job.id, key, table.rows.length, now, exportExpiresAt(now))
+				.bind(job.id, key, file.rows, now, exportExpiresAt(now))
 				.run(),
 		);
 		yield* Effect.logInfo("export built").pipe(
-			Effect.annotateLogs({ job_id: job.id, sale_id: saleId, rows: table.rows.length }),
+			Effect.annotateLogs({ job_id: job.id, sale_id: job.sale_id, rows: file.rows }),
 		);
 		return "done" as const;
 	});

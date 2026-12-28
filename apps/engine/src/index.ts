@@ -17,7 +17,9 @@ import {
 import type { EngineEnv } from "./env.ts";
 import {
 	expireExports,
+	requestAccountExport,
 	requestExport,
+	type AccountExportInput,
 	type ExportRequestInput,
 	type ExportRequestOutcome,
 } from "./exports/index.ts";
@@ -84,7 +86,7 @@ export type {
 } from "./sale-engine.ts";
 export type { ImportBatchResult, ImportRowResult } from "./sale/import.ts";
 export type { TrackingRowResult } from "./sale/writer.ts";
-export type { ExportRequestInput, ExportRequestOutcome } from "./exports/index.ts";
+export type { AccountExportInput, ExportRequestInput, ExportRequestOutcome } from "./exports/index.ts";
 export type * as SaleRpc from "./sale/rpc.ts";
 export type { HealthReport } from "./health.ts";
 export type { EngineEnv } from "./env.ts";
@@ -441,6 +443,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 		return saleCommand(this.env, rpc.SellerSaleInput, "sendAllInvoices", input);
 	}
 
+	/** The seller sets or clears an invoice's discount or extra charge (SM-6-adjustment). */
+	async adjustInvoice(input: rpc.AdjustInvoiceInput): Promise<RpcResult<Outcome<InvoiceView>>> {
+		return saleCommand(this.env, rpc.AdjustInvoiceInput, "adjustInvoice", input);
+	}
+
 	/** The buyer picks shipping and says "I've paid". */
 	async markInvoicePaid(input: rpc.MarkPaidInput): Promise<RpcResult<Outcome<InvoiceView>>> {
 		return saleCommand(this.env, rpc.MarkPaidInput, "markBuyerPaid", input);
@@ -483,6 +490,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 	/** Queues an export of one of the seller's sales (PLAN §3c.2, WS-J). */
 	async requestExport(input: ExportRequestInput): Promise<RpcResult<ExportRequestOutcome>> {
 		return runForRpc(this.env, "engine.exports.request", requestExport(this.env, input));
+	}
+
+	/** Queues a JSON export of everything about one user (IO-export-account). */
+	async requestAccountExport(input: AccountExportInput): Promise<RpcResult<ExportRequestOutcome>> {
+		return runForRpc(this.env, "engine.exports.request_account", requestAccountExport(this.env, input));
 	}
 
 	/** One batch (≤ 100 rows) of an item import, idempotent per (`importId`, row) (WS-G). */

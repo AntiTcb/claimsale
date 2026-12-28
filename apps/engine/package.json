@@ -23,6 +23,7 @@
 		"@jsquash/png": "catalog:",
 		"@jsquash/webp": "catalog:",
 		"effect": "catalog:",
+		"fflate": "catalog:",
 		"uuidv7": "catalog:"
 	},
 	"devDependencies": {

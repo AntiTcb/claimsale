@@ -2,6 +2,7 @@
 	import {
 		claimableUnits,
 		formatCents,
+		type LiveSale,
 		type LiveSnapshot,
 		type MyEntry,
 		type SaleStatus,
@@ -34,9 +35,12 @@
 		isSeller: boolean;
 		/** Refetches the page load (SvelteKit's invalidateAll): a fresh snapshot without the socket. */
 		refresh: () => Promise<unknown>;
+		/** Told the sale's current status and times, and the server's clock, whenever they change. */
+		onsale?: (saleId: string, sale: LiveSale, serverNow: number) => void;
 	}
 
-	let { saleId, slug, status, items, live, confirmClaims, signedIn, isSeller, refresh }: Props = $props();
+	let { saleId, slug, status, items, live, confirmClaims, signedIn, isSeller, refresh, onsale }: Props =
+		$props();
 
 	const grid = new LiveGrid(
 		untrack(() => live),
@@ -73,6 +77,12 @@
 	$effect(() => {
 		const tick = setInterval(() => (now = grid.now()), 1000);
 		return () => clearInterval(tick);
+	});
+
+	// The page's header sits outside the grid: tell it when the sale goes live or closes.
+	$effect(() => {
+		const sale = grid.sale;
+		if (sale) untrack(() => onsale?.(saleId, sale, grid.now()));
 	});
 
 	const saleStatus = $derived(grid.sale?.status ?? status);

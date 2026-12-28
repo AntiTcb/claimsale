@@ -33,6 +33,7 @@ import {
 	goLive as goLiveSale,
 	lapseOffersAfterClose,
 	loseBackups,
+	adjust as coreAdjust,
 	markBuyerPaid as coreMarkBuyerPaid,
 	markOverdue,
 	ok,
@@ -1420,6 +1421,37 @@ export class SaleWriter {
 				events: [],
 			});
 			return ok(this.#view(sent.value));
+		});
+	}
+
+	/**
+	 * The seller sets or clears the invoice's discount or extra charge.
+	 *
+	 * @spec SM-6-adjustment — audit-logged with the old and new amounts.
+	 */
+	adjustInvoice(input: {
+		invoiceId: string;
+		sellerId: string;
+		adjustmentCents: number;
+		reason: string;
+	}): Promise<Outcome<InvoiceView>> {
+		return this.#invoiceCommand(input.invoiceId, false, async (_session, work, invoice) => {
+			const result = coreAdjust(
+				invoice,
+				actorFor(work.sale, input.sellerId),
+				input.adjustmentCents,
+				input.reason,
+			);
+			const adjusted = this.#applyInvoice(work, result);
+			if (!adjusted.ok) return adjusted;
+			work.audit({
+				action: "invoice_adjusted",
+				actorId: input.sellerId,
+				itemId: null,
+				input: { invoiceId: invoice.id },
+				events: result.ok ? [...result.value.events] : [],
+			});
+			return ok(this.#view(adjusted.value));
 		});
 	}
 

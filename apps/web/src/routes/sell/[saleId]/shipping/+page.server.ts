@@ -32,11 +32,13 @@ export const actions: Actions = {
 		const ids = strings("optionId");
 		const labels = strings("optionLabel");
 		const prices = strings("optionPrice");
+		const freeOver = strings("optionFreeOver");
 		const tracked = new Set(strings("optionTracked"));
 		const options = labels.map((label, i) => ({
 			id: ids[i] ?? "",
 			label,
 			price: prices[i] ?? "",
+			freeOver: freeOver[i] ?? "",
 			// Checkboxes post the row's index, since unchecked boxes post nothing.
 			tracked: tracked.has(String(i)),
 		}));

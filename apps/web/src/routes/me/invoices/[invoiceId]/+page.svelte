@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCents } from "@claimsale/core";
 	import { enhance } from "$app/forms";
+	import InvoiceFeedback from "#lib/components/InvoiceFeedback.svelte";
 	import InvoiceLines from "#lib/components/InvoiceLines.svelte";
 	import TrackingNumber from "#lib/components/TrackingNumber.svelte";
 	import { addressLines, INVOICE_STATUS_LABELS } from "#lib/invoice-labels.ts";
@@ -93,8 +94,12 @@
 									value={option.id}
 									checked={values ? values.shippingOptionId === option.id : i === 0}
 								/>
-								{option.label} · {formatCents(option.priceCents)}{option.tracked ? " · tracked" : ""}
-								· total {formatCents(invoice.subtotalCents + option.priceCents + invoice.adjustmentCents)}
+								{option.label} · {option.priceCents === 0
+									? "free"
+									: formatCents(option.priceCents)}{option.tracked ? " · tracked" : ""}
+								· total {formatCents(
+									Math.max(0, invoice.subtotalCents + option.priceCents + invoice.adjustmentCents),
+								)}
 							</label>
 						{/each}
 					</fieldset>
@@ -153,6 +158,13 @@
 			</form>
 		{:else if invoice.status === "completed"}
 			<p class="mt-6" role="status">Completed. Thanks for confirming!</p>
+			{#if data.feedback}
+				<InvoiceFeedback
+					{...data.feedback}
+					other={invoice.seller.handle ? `@${invoice.seller.handle}` : "the seller"}
+					values={form && "feedback" in form ? form.feedback : null}
+				/>
+			{/if}
 		{/if}
 	{/if}
 </section>

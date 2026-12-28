@@ -68,13 +68,15 @@ test.describe("selling", () => {
 		const saved = page.waitForResponse(
 			(r) => r.url().includes("?/reorder") && r.request().method() === "POST",
 		);
+		const refreshed = page.waitForResponse((r) => r.url().includes("/items/__data.json"));
 		await page.getByRole("button", { name: "Move Dark Magician SDY-006 up" }).click();
 		expect((await saved).ok()).toBe(true);
 		await expect(page.getByTestId("item-row").first().getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Dark Magician SDY-006",
 		);
-		// Let the post-save data refresh finish; WebKit aborts a reload that races it.
-		await page.waitForLoadState("networkidle");
+		// Let the post-save data refresh finish; WebKit aborts a reload that races it. (The page was
+		// idle before the click, so waiting for "networkidle" could return before the refresh.)
+		await (await refreshed).finished();
 		await page.reload();
 		await expect(page.getByTestId("item-row").first().getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Dark Magician SDY-006",

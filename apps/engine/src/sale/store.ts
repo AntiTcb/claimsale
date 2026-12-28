@@ -636,17 +636,19 @@ function invoiceWrites(work: Work, id: string, invoice: Invoice): D1PreparedStat
 		invoice.completedAt,
 		now,
 	] as const;
+	const reason = invoice.adjustmentReason;
 	if (!loaded) {
 		out.push(
 			db
 				.prepare(
 					`INSERT INTO invoices (status, subtotal_cents, shipping_cents, adjustment_cents, total_cents, gmv_cents,
 						shipping_option_id, payment_ref, carrier, tracking_number, sent_at, due_at, buyer_paid_at, paid_at,
-						shipped_at, completed_at, updated_at, id, sale_id, buyer_id, seller_id, created_at, invoice_number)
+						shipped_at, completed_at, updated_at, id, sale_id, buyer_id, seller_id, created_at, invoice_number,
+						adjustment_reason)
 					VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?17,
-						(SELECT COALESCE(MAX(invoice_number), 0) + 1 FROM invoices WHERE seller_id = ?21))`,
+						(SELECT COALESCE(MAX(invoice_number), 0) + 1 FROM invoices WHERE seller_id = ?21), ?22)`,
 				)
-				.bind(...values, id, work.sale.id, invoice.buyerId, invoice.sellerId),
+				.bind(...values, id, work.sale.id, invoice.buyerId, invoice.sellerId, reason),
 		);
 	} else {
 		out.push(
@@ -656,10 +658,10 @@ function invoiceWrites(work: Work, id: string, invoice: Invoice): D1PreparedStat
 						total_cents = ?5, gmv_cents = ?6, shipping_option_id = ?7, payment_ref = ?8, carrier = ?9,
 						tracking_number = ?10, sent_at = ?11, due_at = ?12, buyer_paid_at = ?13,
 						paid_at = COALESCE(?14, paid_at), shipped_at = ?15, completed_at = ?16,
-						updated_at = CASE WHEN updated_at = ?18 THEN ?17 ELSE NULL END
+						updated_at = CASE WHEN updated_at = ?18 THEN ?17 ELSE NULL END, adjustment_reason = ?20
 					WHERE id = ?19`,
 				)
-				.bind(...values, loaded.updatedAt, id),
+				.bind(...values, loaded.updatedAt, id, reason),
 		);
 	}
 	const before = new Map((loaded?.invoice.lines ?? []).map((l) => [l.entryId, l]));

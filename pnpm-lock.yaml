@@ -362,6 +362,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.0.1
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       uuidv7:
         specifier: 'catalog:'
         version: 1.2.1

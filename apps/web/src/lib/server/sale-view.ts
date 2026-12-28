@@ -1,4 +1,4 @@
-import { isListed, type SaleAccess } from "@claimsale/core";
+import { isListed, shippingMenuFrom, type SaleAccess, type ShippingOption } from "@claimsale/core";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { readTerms, type SaleTerms } from "#lib/listing-input.ts";
 import { cookieSecret, db } from "./context.ts";
@@ -44,6 +44,8 @@ export interface PublicSaleBody {
 	readonly liveAt: number | null;
 	readonly closesAt: number | null;
 	readonly terms: SaleTerms;
+	/** The seller's shipping menu (SM-6-shipping-menu, SM-6-free-shipping); empty until they save one. */
+	readonly shipping: readonly ShippingOption[];
 }
 
 export function saleBody(sale: PublicSale): PublicSaleBody {
@@ -52,6 +54,7 @@ export function saleBody(sale: PublicSale): PublicSaleBody {
 		liveAt: sale.liveAt,
 		closesAt: sale.closesAt,
 		terms: readTerms(sale.terms),
+		shipping: shippingMenuFrom(sale.shipping),
 	};
 }
 

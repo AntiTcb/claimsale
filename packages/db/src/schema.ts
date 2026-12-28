@@ -523,6 +523,8 @@ export const invoices = sqliteTable(
 		shippingCents: cents("shipping_cents").notNull().default(0),
 		/** Discounts are negative; the total never goes below zero. */
 		adjustmentCents: integer("adjustment_cents").notNull().default(0),
+		/** What the adjustment is for, shown to the buyer (SM-6-adjustment). */
+		adjustmentReason: text("adjustment_reason"),
 		totalCents: cents("total_cents").notNull().default(0),
 		/** Recorded when the invoice becomes `paid` (SM-6-gmv). */
 		gmvCents: cents("gmv_cents"),
@@ -820,6 +822,37 @@ export const ioJobs = sqliteTable(
 		expiresAt: millis("expires_at"),
 	},
 	(t) => [index("io_jobs_seller_created").on(t.sellerId, t.createdAt), index("io_jobs_sale").on(t.saleId)],
+);
+
+export const FEEDBACK_RATINGS = ["positive", "neutral", "negative"] as const;
+
+/**
+ * Feedback the two sides of a completed invoice leave each other (D50, REP-feedback): one per
+ * side per invoice, public on the recipient's profile. Written by the web Worker.
+ */
+export const feedback = sqliteTable(
+	"feedback",
+	{
+		id: text("id").primaryKey(),
+		invoiceId: text("invoice_id")
+			.notNull()
+			.references(() => invoices.id, { onDelete: "cascade" }),
+		fromUserId: text("from_user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		toUserId: text("to_user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		/** Which side the author was on. */
+		fromRole: text("from_role", { enum: ["buyer", "seller"] }).notNull(),
+		rating: text("rating", { enum: FEEDBACK_RATINGS }).notNull(),
+		comment: text("comment").notNull().default(""),
+		createdAt: millis("created_at").notNull(),
+	},
+	(t) => [
+		uniqueIndex("feedback_invoice_author").on(t.invoiceId, t.fromUserId),
+		index("feedback_recipient").on(t.toUserId, t.createdAt),
+	],
 );
 
 /** Each applied row of a job: its result, and the idempotency record for re-sent batches. */

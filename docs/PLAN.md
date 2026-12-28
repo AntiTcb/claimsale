@@ -460,7 +460,7 @@ seller confirms, and every apply is recorded in the audit log.
 | Export | Contents | Formats |
 | --- | --- | --- |
 | **Sale items** | Every item with all its attributes, `item_id`, `sku`, status, winner handle, final price. Uses the same columns as the import template, so it can be re-imported (e.g. to relist unsold items). | CSV, XLSX |
-| **Orders / buyers** | One row per invoice line: invoice number, buyer handle and display name, **shipping name and address**, item, price, shipping option, totals, status, paid / shipped dates, carrier, tracking. | CSV, XLSX |
+| **Orders / buyers** | One row per invoice line: invoice number, buyer handle and display name, **shipping name and address**, item, price, shipping option, adjustment, totals, status, paid / shipped dates, carrier, tracking. | CSV, XLSX |
 | **Shipping-tool preset** | The same order data in **Pirate Ship's** import layout (plus a generic layout), so the seller can make labels in bulk (D58). | CSV |
 | **Full account export** | Everything the seller owns: sales, items, entries, invoices, messages, feedback. This is for data portability. | JSON (zipped) |
 
@@ -774,7 +774,7 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 ```
 /                               landing page; "sales you have claims in", "your sales" and "followed sellers"
 /login, /signup                 sign-in
-/u/[handle]                     public profile: active sales, (later) feedback
+/u/[handle]                     public profile: active sales, feedback
 /s/[slug]                       sale page: header, terms, live item grid, filters
 /s/[slug]/i/[itemId]            item detail: photos, claim/offer, queue size, Q&A
 /me/claims                      my claims, offers and invoices across sales

@@ -17,6 +17,7 @@
 					id: o.id,
 					label: o.label,
 					price: (o.priceCents / 100).toFixed(2),
+					freeOver: o.freeOverCents === undefined ? "" : (o.freeOverCents / 100).toFixed(2),
 					tracked: o.tracked,
 				})),
 	);

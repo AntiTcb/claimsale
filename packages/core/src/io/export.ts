@@ -17,12 +17,17 @@ export interface Table {
 	readonly rows: readonly (readonly string[])[];
 }
 
+/** Only our own amounts look like this; "-5.00" can't run anything in a spreadsheet. */
+const NEGATIVE_AMOUNT = /^-\d+\.\d{2}$/;
+
 const escapeTable = (headers: readonly string[], rows: readonly (readonly string[])[]): Table => ({
 	headers,
-	rows: rows.map((row) => row.map(escapeFormula)),
+	rows: rows.map((row) => row.map((cell) => (NEGATIVE_AMOUNT.test(cell) ? cell : escapeFormula(cell)))),
 });
 
 const money = (cents: Cents | null) => (cents === null ? "" : formatCentsPlain(cents));
+/** A discount is negative; a number needs no formula escaping, so it stays one in a spreadsheet. */
+const signedMoney = (cents: number) => `${cents < 0 ? "-" : ""}${formatCentsPlain(Math.abs(cents))}`;
 const date = (at: Millis | null) => (at === null ? "" : new Date(at).toISOString());
 
 // ---------------------------------------------------------------------------
@@ -145,6 +150,7 @@ export const ORDER_COLUMNS = [
 	"price",
 	"shipping_option",
 	"shipping",
+	"adjustment",
 	"invoice_total",
 	"status",
 	"paid_at",
@@ -202,6 +208,7 @@ export function ordersExport(orders: readonly OrderSource[]): Table {
 				money(line.amountCents),
 				order.shippingOptionLabel ?? "",
 				money(order.shippingCents),
+				signedMoney(order.adjustmentCents),
 				money(orderTotal(order)),
 				order.status,
 				date(order.paidAt),
@@ -316,6 +323,17 @@ export const EXPORT_KIND_LABELS: Readonly<Record<ExportKind, string>> = {
 	shipping_generic: "Shipping labels (generic)",
 };
 
+/** The file types an export comes in: the shipping layouts are for label tools, which read CSV. */
+export const EXPORT_FORMATS = ["csv", "xlsx"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+export const isExportFormat = (value: string): value is ExportFormat =>
+	(EXPORT_FORMATS as readonly string[]).includes(value);
+
+/** @spec IO-export-formats — items and orders come as CSV or XLSX, shipping presets only as CSV. */
+export const exportFormatAllowed = (kind: ExportKind, format: ExportFormat): boolean =>
+	format === "csv" || kind === "items" || kind === "orders";
+
 export const isExportKind = (value: string): value is ExportKind =>
 	(EXPORT_KINDS as readonly string[]).includes(value);
 
@@ -339,11 +357,20 @@ export function exportDownloadable(job: ExportJobState, now: Millis): boolean {
 	return job.status === "done" && job.expiresAt !== null && now < job.expiresAt;
 }
 
+/** `claimsale-account-2026-11-17.zip` */
+export const accountExportFileName = (at: Millis): string =>
+	`claimsale-account-${new Date(at).toISOString().slice(0, 10)}.zip`;
+
 /** `claimsale-orders-weekend-ygo-2026-11-17.csv` */
-export function exportFileName(kind: ExportKind, saleSlug: string, at: Millis): string {
+export function exportFileName(
+	kind: ExportKind,
+	saleSlug: string,
+	at: Millis,
+	format: ExportFormat = "csv",
+): string {
 	const day = new Date(at).toISOString().slice(0, 10);
 	const slug = saleSlug.replace(/[^a-z0-9-]+/gi, "-").slice(0, 60);
-	return `claimsale-${kind.replace("_", "-")}-${slug}-${day}.csv`;
+	return `claimsale-${kind.replace("_", "-")}-${slug}-${day}.${format}`;
 }
 
 /** The table for an export kind (items exports are built from items, the rest from orders). */

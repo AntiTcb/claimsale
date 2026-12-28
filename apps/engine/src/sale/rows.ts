@@ -79,6 +79,7 @@ export interface InvoiceRow {
 	readonly status: InvoiceStatus;
 	readonly shipping_cents: number;
 	readonly adjustment_cents: number;
+	readonly adjustment_reason: string | null;
 	readonly gmv_cents: number | null;
 	readonly shipping_option_id: string | null;
 	readonly payment_ref: string | null;
@@ -233,6 +234,7 @@ export function toInvoice(row: InvoiceRow, lines: readonly InvoiceLineRow[], sel
 			})),
 		shippingCents: row.shipping_cents,
 		adjustmentCents: row.adjustment_cents,
+		adjustmentReason: row.adjustment_reason,
 		shippingOptionId: row.shipping_option_id,
 		paymentRef: row.payment_ref,
 		tracking:

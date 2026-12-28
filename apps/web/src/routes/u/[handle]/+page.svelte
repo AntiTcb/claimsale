@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import ProfileFeedback from "#lib/components/ProfileFeedback.svelte";
 	import ReportButton from "#lib/components/ReportButton.svelte";
 	import SaleCard from "#lib/components/SaleCard.svelte";
 	import type { PageProps } from "./$types";
@@ -83,6 +84,7 @@
 			{#each data.sales as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}
+	<ProfileFeedback {...data.feedback} />
 	{#if !data.follow.self}
 		<div class="mt-8">
 			<ReportButton

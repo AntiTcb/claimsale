@@ -291,6 +291,11 @@ stateDiagram-v2
   "refund owed", following the rescind's reason code (4.3.1).
 - **The shipping option** is chosen by the buyer before "I've paid". Untracked
   options are hidden when the subtotal is over the seller's threshold ($20 free / $40 Pro, D15).
+  An option can also be free from a subtotal up ("free over $X"); the subtotal is the
+  items', before any discount.
+- **One adjustment per invoice:** the seller can add a discount or an extra charge, with
+  a reason the buyer sees, until the buyer says they paid. Once the invoice is sent, its
+  total can only go down, and the buyer is told.
 - **When the payment deadline passes,** the seller sees "rescind and pass to next"
   on each line. Automatic rescind is opt-in per sale (D13). When it's on, the
   `overdue` alarm runs rescind + promote on every line. If the sale also has
@@ -530,6 +535,8 @@ IDs stay in the table, marked ~~struck~~.
 | `IO-export-privacy` | Order exports contain only handle, display name and address for won items; never email or phone | PLAN 3c.2 |
 | `IO-export-formula-escape` | Cells starting with `= + - @ \t \r` are escaped | PLAN 3c.2 |
 | `IO-export-expiry` | Export links expire after 24h; every export is audit-logged | PLAN 3c.2 |
+| `IO-export-formats` | Items and orders export as CSV or XLSX (text cells only, never formulas); shipping-tool presets as CSV only | PLAN 3c.2, D58 |
+| `IO-export-account` | A user can export their own sales, items, entries, invoices, messages and feedback, from both selling and buying, as a ZIP of JSON files; other people appear without email, phone or internal ID | PLAN 3c.2, D58 |
 | `IO-tracking-match` | Tracking rows match by invoice number, then the shipping-tool reference, else unmatched | PLAN 3c.3 |
 | `IO-tracking-transition` | Only `paid` invoices move to `shipped`; others are rejected with a reason | PLAN 3c.3, SM 6 |
 | `IO-tracking-replace` | Replacing an existing tracking number needs confirmation and is logged | PLAN 3c.3 |
@@ -568,12 +575,15 @@ IDs stay in the table, marked ~~struck~~.
 | `REP-buyer-record` | The seller sees each claimant's record (completed purchases, non-pay, payment reversed, take-backs, violations, Pro rescinds, member since); only final rescinds count, by their resolved fault | PLAN 3b, 4.3.1 |
 | `REP-seller-history` | A seller sees their own history with a buyer: completed invoices, and each non-payment, reversed payment, take-back, violation and Pro rescind with its item and sale. Only that seller's sales are included, only final rescinds count (by their resolved fault), and no other seller sees it | PLAN 4 (Phase 2) |
 | `BLOCK-seller-list` | A seller keeps a private block list, by handle or from the control room, with an optional note of at most 300 characters that only they see; nobody can block themself. A block or unblock reaches the engine at once and leaves claims already made as they are | PLAN 4 (Phase 2), PLAN 9 |
+| `REP-feedback` | Once an invoice is completed, its buyer and its seller can each rate the other once (positive, neutral or negative, with an optional comment of up to 500 characters); both are told it's open, and it shows publicly on the recipient's profile | PLAN 3b, D50 |
 | `ADMIN-ban` | An admin bans an account with a reason: its sessions end, it can't sign in again, and the engine rejects its claims and offers; unbanning restores sign-in. Every ban and unban is audit-logged | PLAN 9, D22 |
 | `ADMIN-pro-grant` | An admin grants seller, buyer or bundle Pro as a `granted` subscription (open-ended or until a date) and can revoke it; tiers follow at once; every grant and revoke is audit-logged | PLAN 3a, 4 (Phase 1) |
 | `ADMIN-decision-window` | A Pro seller asks for a decision-window cap above 7 days (up to 30) with a reason; an admin approves it (the cap becomes the requested hours) or declines it, and can reset an approved cap to 7 days; every decision and reset is audit-logged | D68 |
 | `ADMIN-report-queue` | A signed-in user reports a user, sale, item, message or Q&A comment with a reason; one open report per reporter and target; reports wait in the admin queue until resolved or dismissed with a note | PLAN 9 |
 | `SM-6-shipping-menu` | The seller's shipping menu has 1–10 options, each with a label and a flat price of $0–$100 in cents and a tracked flag; option IDs stay stable across edits | 6, D15 |
 | `PRESET-seller` | A seller keeps up to 20 named presets of a sale's shipping menu and payment terms (accepted methods, payment deadline, ships-to, auto-send, auto-rescind), private to them. Applying one to a draft, scheduled or live sale copies it, so later changes to the preset never reach a sale; one preset can be the start of every new sale. A 24-hour deadline becomes 48 hours for a free seller | PLAN 4 (Phase 2), D13, D15 |
+| `SM-6-free-shipping` | A shipping option can be free once the invoice's item subtotal, before any discount, reaches the amount the seller set | 6, D15 |
+| `SM-6-adjustment` | Until the buyer marks the invoice paid, the seller can set one adjustment with a reason (at most 100 characters): a discount up to the item subtotal, or an extra charge up to $100. After sending, the total can only go down, and the buyer is told. A discount shrinks when a removed line leaves less than it; every change is audit-logged | 6, PLAN 3 (Invoice) |
 | `SM-6-address-snapshot` | "I've paid" needs one of the buyer's saved addresses; the invoice keeps a snapshot (and the shipping option's label), which later address-book edits don't change; the seller sees it only on that buyer's invoices | 6, PLAN 3 (Invoice) |
 | `SM-6-promoted-auto-send` | When automatic rescind passes an overdue invoice's items on and the sale has auto-send at close on, the draft invoices that gained a promoted item are sent at once with a fresh payment deadline; other drafts, and every draft when auto-send is off, wait for the seller | 6, D13, D49, D72 |
 | `SM-6-overdue-rescind` | On an overdue invoice the seller can, in one click, rescind every line for non-payment and pass each item to the next backup | 6, D13 |
@@ -635,5 +645,5 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-9-claim-access-cache` | The claim and entry-action endpoints check a public or unlisted sale against a copy at most 5 s old; private sales are read every time; the engine still refuses a sale that isn't live | 9, D5 |
 | `AUTH-session-cookie-cache` | A session and its user are cached in a signed cookie for at most 60 s; the user's own profile writes (onboarding, settings) drop it, so the next request reads D1 | TECH_STACK S40 |
 | `AUTH-staging-owner` | On staging data only (staging and its Worker Previews), a password sign-in with the configured owner address and password first restores that account (created if missing; verified, 18+, admin, not banned, that password); any other address or password changes nothing | TECH_STACK S44 |
-| `STAGING-seed-sales` | Staging always has seed sales from one test seller (a live public sale, a scheduled one and a live unlisted one): `POST /api/staging/seed` runs only with `APP_ENV` `staging` and the owner's staging sign-in as HTTP Basic credentials (404 otherwise, including staging's Worker Previews); it restores the seller (verified, 18+, unbanned, Seller Pro), keeps a slot's sale while it is in the wanted status and closes more than 2 days out, and otherwise publishes a new one through the engine; a slot that fails leaves no draft or photos behind | TECH_STACK S45 |
+| `STAGING-seed-sales` | Staging always has seed sales from one test seller (a live public sale, a scheduled one and a live unlisted one): `POST /api/staging/seed` runs only with `APP_ENV` `staging` and the owner's staging sign-in as HTTP Basic credentials (404 otherwise, including staging's Worker Previews); it restores the seller (verified, 18+, unbanned, Seller Pro), keeps a slot's sale while it is in the wanted status and closes more than 2 days out, and otherwise publishes a new one through the engine; once a slot has its sale, its other open sales are closed, so each slot lists one; a slot that fails leaves no draft or photos behind | TECH_STACK S45 |
 
