@@ -14,6 +14,7 @@ import { entitlements } from "#lib/server/entitlements.ts";
 import { field } from "#lib/server/forms.ts";
 import { consume } from "#lib/server/rate-limit.ts";
 import { runExit } from "#lib/server/runtime.ts";
+import { countActiveSales } from "#lib/server/sales.ts";
 import { requireUser } from "#lib/server/sell.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -38,14 +39,16 @@ export const load: PageServerLoad = async (event) => {
 		const synced = await attempt("sync", () => syncUser(db(), stripe, user.id, now));
 		if (synced) await runExit("web.billing.announce", announceSync(notifyRpc(), synced));
 	}
-	const [current, tiers, offers] = await Promise.all([
+	const [current, tiers, activeSales, offers] = await Promise.all([
 		currentSubscription(db(), user.id),
 		entitlements(db(), user.id, now),
+		countActiveSales(db(), user.id),
 		attempt("offers", () => listOffers(stripe, now)),
 	]);
 	return {
 		current: current && { ...current, active: current.proUntil > now },
 		tiers,
+		activeSales,
 		/** Null when Stripe can't be reached. */
 		plans:
 			offers &&

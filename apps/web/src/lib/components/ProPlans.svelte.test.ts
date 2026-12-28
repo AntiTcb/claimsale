@@ -21,13 +21,48 @@ const SUB = {
 };
 
 describe("ProPlans", () => {
-	it("offers each plan at Stripe's prices", async () => {
+	it("starts on yearly, says what is billed, and sells what it shows after switching", async () => {
 		await render(ProPlans, { current: null, tiers: FREE, plans: PLANS });
-		const month = page.getByRole("button", { name: "Seller Pro: $8.00 a month" });
-		await expect.element(month).toHaveAttribute("value", "seller_pro:month");
-		await expect.element(page.getByRole("button", { name: "Seller Pro: $76.80 a year" })).toBeVisible();
-		await expect.element(page.getByText("Save 20% by the year")).toBeVisible();
-		expect(page.getByRole("button").elements()).toHaveLength(3);
+		await expect
+			.element(page.getByRole("button", { name: "Get Seller Pro for $76.80 a year" }))
+			.toHaveAttribute("value", "seller_pro:year");
+		await expect.element(page.getByText(/^\$76\.80 billed once a year\./)).toBeVisible();
+		await expect.element(page.getByText("You save $19.20 a year.")).toBeVisible();
+		// Not sold by the year, so its monthly price stays.
+		await expect.element(page.getByRole("button", { name: "Get Buyer Pro for $4.00 a month" })).toBeVisible();
+		expect(page.getByRole("button").elements()).toHaveLength(2);
+
+		await page.getByText("Monthly", { exact: true }).click();
+		await expect
+			.element(page.getByRole("button", { name: "Get Seller Pro for $8.00 a month" }))
+			.toHaveAttribute("value", "seller_pro:month");
+		expect(page.getByRole("button").elements()).toHaveLength(2);
+	});
+
+	it("features the bundle only when it saves, and not to someone who has a side already", async () => {
+		const plans = [...PLANS, { id: "bundle" as const, month: 1000, year: 9600 }];
+		const { rerender } = await render(ProPlans, { current: null, tiers: FREE, plans });
+		await expect.element(page.getByText("Best value")).toBeVisible();
+		await page.getByText("Monthly", { exact: true }).click();
+		await expect.element(page.getByText("$2 less a month than both plans apart")).toBeVisible();
+		await rerender({ plans: [...PLANS, { id: "bundle" as const, month: 1200, year: null }] });
+		await expect.element(page.getByText("Best value")).not.toBeInTheDocument();
+		await rerender({ plans, tiers: { seller: "pro", buyer: "free" } });
+		await expect.element(page.getByText("Best value")).not.toBeInTheDocument();
+	});
+
+	it("mentions the free sale limit only to someone who has reached it", async () => {
+		const { rerender } = await render(ProPlans, { current: null, tiers: FREE, plans: PLANS, activeSales: 1 });
+		await expect.element(page.getByText(/You're using all/)).not.toBeInTheDocument();
+		await rerender({ activeSales: 2 });
+		await expect.element(page.getByText(/You're using all 2 of your free sales/)).toBeVisible();
+	});
+
+	it("shows a monthly subscriber what yearly saves, unless they cancelled", async () => {
+		const { rerender } = await render(ProPlans, { current: SUB, tiers: FREE, plans: PLANS });
+		await expect.element(page.getByText("Save $19.20 a year")).toBeVisible();
+		await rerender({ current: { ...SUB, cancelAtPeriodEnd: true } });
+		await expect.element(page.getByText("Save $19.20 a year")).not.toBeInTheDocument();
 	});
 
 	it("says so when prices can't be loaded, or nothing is for sale", async () => {
