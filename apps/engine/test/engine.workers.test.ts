@@ -404,8 +404,8 @@ describe("D1 migrations (expand/contract)", () => {
 		expect(statements).toEqual(["DROP TABLE `import_rows`;"]);
 	});
 
-	it("0013_sale_presets only adds a table and its index (expand step)", () => {
-		const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0013_"));
+	it.each(["0013_", "0015_"])("%s only adds a table and its index (expand step)", (prefix) => {
+		const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith(prefix));
 		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
 		expect(statements).toHaveLength(2);
 		for (const statement of statements) expect(statement).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) /i);

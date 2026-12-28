@@ -9,7 +9,7 @@ import {
 	type Result,
 } from "@claimsale/core";
 import { and, asc, eq, inList, isNull, or, sql, type Db } from "@claimsale/db";
-import { messages } from "@claimsale/db/messaging";
+import { comments, messages } from "@claimsale/db/messaging";
 import { accountFlags } from "@claimsale/db/photos";
 import {
 	auditLog,
@@ -284,7 +284,7 @@ const isTarget = (v: unknown): v is ReportTarget =>
 const isReason = (v: unknown): v is ReportReason =>
 	typeof v === "string" && (REPORT_REASONS as readonly string[]).includes(v);
 
-/** Whether the reported user, sale, item or message exists. */
+/** Whether the reported user, sale, item, message or Q&A comment exists. */
 async function targetExists(db: Db, kind: ReportTarget, id: string): Promise<boolean> {
 	switch (kind) {
 		case "user":
@@ -310,13 +310,17 @@ async function targetExists(db: Db, kind: ReportTarget, id: string): Promise<boo
 			return (
 				(await db.select({ id: messages.id }).from(messages).where(eq(messages.id, id)).get()) !== undefined
 			);
+		case "comment":
+			return (
+				(await db.select({ id: comments.id }).from(comments).where(eq(comments.id, id)).get()) !== undefined
+			);
 		default:
 			return false;
 	}
 }
 
 /**
- * A signed-in user reports a user, sale, item or message.
+ * A signed-in user reports a user, sale, item, message or Q&A comment.
  *
  * @spec ADMIN-report-queue — one open report per reporter and target.
  */
@@ -364,14 +368,16 @@ export interface OpenReport {
 	readonly createdAt: Millis;
 	/** Open reports about the same target, from anyone. */
 	readonly sameTarget: number;
-	/** A reported message's text and sender, for the admin only (MSG-report). */
+	/** A reported message's or comment's text and author, for the admin only (MSG-report, QA-report). */
 	readonly messageBody: string | null;
 	readonly messageSenderId: string | null;
+	/** A reported comment that is still shown: the admin can remove it. */
+	readonly removableComment: boolean;
 }
 
 /** Open reports, oldest first. */
 export async function openReports(db: Db, limit = 100): Promise<OpenReport[]> {
-	return db
+	const rows = await db
 		.select({
 			id: reports.id,
 			targetKind: reports.targetKind,
@@ -381,16 +387,19 @@ export async function openReports(db: Db, limit = 100): Promise<OpenReport[]> {
 			reporterHandle: users.handle,
 			createdAt: reports.createdAt,
 			sameTarget: sql<number>`(SELECT count(*) FROM reports o WHERE o.target_kind = ${reports.targetKind} AND o.target_id = ${reports.targetId} AND o.status = 'open')`,
-			messageBody: messages.body,
-			messageSenderId: messages.senderId,
+			messageBody: sql<string | null>`coalesce(${messages.body}, ${comments.body})`,
+			messageSenderId: sql<string | null>`coalesce(${messages.senderId}, ${comments.userId})`,
+			commentShown: sql<number>`${comments.id} IS NOT NULL AND ${comments.deletedAt} IS NULL`,
 		})
 		.from(reports)
 		.innerJoin(users, eq(users.id, reports.reporterId))
 		.leftJoin(messages, and(eq(reports.targetKind, "message"), eq(messages.id, reports.targetId)))
+		.leftJoin(comments, and(eq(reports.targetKind, "comment"), eq(comments.id, reports.targetId)))
 		.where(eq(reports.status, "open"))
 		.orderBy(asc(reports.createdAt), asc(reports.id))
 		.limit(limit)
 		.all();
+	return rows.map(({ commentShown, ...row }) => ({ ...row, removableComment: commentShown === 1 }));
 }
 
 /** @spec ADMIN-report-queue — the admin resolves or dismisses a report with a note. */

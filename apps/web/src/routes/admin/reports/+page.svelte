@@ -48,7 +48,13 @@
 							{report.messageBody}
 						</blockquote>
 						{#if report.messageSenderId}
-							<p><a href="/admin/users?id={report.messageSenderId}" class="underline">Sender's account</a></p>
+							<p><a href="/admin/users?id={report.messageSenderId}" class="underline">Author's account</a></p>
+						{/if}
+						{#if report.removableComment}
+							<form method="POST" action="?/removeComment" use:enhance>
+								<input type="hidden" name="commentId" value={report.targetId} />
+								<button type="submit" class="cursor-pointer underline">Remove from the item page</button>
+							</form>
 						{/if}
 					{/if}
 					{#if report.details}<p class="mt-1">{report.details}</p>{/if}

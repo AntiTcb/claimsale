@@ -677,7 +677,7 @@ export const blocks = sqliteTable(
 	(t) => [primaryKey({ columns: [t.sellerId, t.blockedUserId] })],
 );
 
-export const REPORT_TARGETS = ["user", "sale", "item", "message"] as const;
+export const REPORT_TARGETS = ["user", "sale", "item", "message", "comment"] as const;
 export const REPORT_REASONS = [
 	"counterfeit",
 	"stolen_photo",
@@ -690,7 +690,7 @@ export const REPORT_REASONS = [
 ] as const;
 export const REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
 
-/** Reports of a user, sale, item or message, for the admin queue (ADMIN-report-queue, PLAN §9). */
+/** Reports of a user, sale, item, message or Q&A comment, for the admin queue (ADMIN-report-queue, PLAN §9). */
 export const reports = sqliteTable(
 	"reports",
 	{

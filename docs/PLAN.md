@@ -231,6 +231,7 @@ Any account can be both a buyer and a seller.
 ### Q&A
 - A threaded comment area per item. The seller's answers are highlighted.
 - Separate from claims, so "is this still available?" never counts as a claim.
+- Rules: STATE_MACHINES §10, `QA-*`.
 
 ### TCG catalog and item model (D59, D60)
 

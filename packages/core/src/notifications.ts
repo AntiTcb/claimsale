@@ -27,7 +27,10 @@ export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, { label: str
 	selling: { label: "Your sales", hint: "New claims and offers, payments; batched every few minutes" },
 	followed_sellers: { label: "Sellers you follow", hint: "New sales from them" },
 	want_list: { label: "Want list matches", hint: "A card on your want list is listed in a public sale" },
-	messages: { label: "Messages", hint: "Only when a message stays unread for 10 minutes" },
+	messages: {
+		label: "Messages",
+		hint: "Messages and replies to your questions, only when still unread after 10 minutes",
+	},
 };
 
 export const NOTIFICATION_TYPES = [
@@ -51,12 +54,14 @@ export const NOTIFICATION_TYPES = [
 	"seller_takeback_requested",
 	"seller_rescind_contested",
 	"seller_rescind_resolved",
+	"seller_new_question",
 	// Discovery
 	"followed_sale_scheduled",
 	"followed_sale_live",
 	"want_list_match",
 	// Messaging
 	"new_message",
+	"question_answered",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -79,10 +84,12 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	seller_takeback_requested: "selling",
 	seller_rescind_contested: "selling",
 	seller_rescind_resolved: "selling",
+	seller_new_question: "selling",
 	followed_sale_scheduled: "followed_sellers",
 	followed_sale_live: "followed_sellers",
 	want_list_match: "want_list",
 	new_message: "messages",
+	question_answered: "messages",
 };
 
 export function categoryOf(type: NotificationType): NotificationCategory {
@@ -684,6 +691,20 @@ export function describeNotification(type: NotificationType, payload: Notificati
 				path: `${sellerPath}/manage`,
 				action: "Open the control room",
 			};
+		case "seller_new_question":
+			return {
+				title: `New question about ${item}`,
+				body: `Someone posted in the questions about ${item} in ${sale}.`,
+				path: `${itemPath}#questions`,
+				action: "Answer it",
+			};
+		case "question_answered":
+			return {
+				title: `New reply to your question about ${item}`,
+				body: `${payload["fromSeller"] === 1 ? "The seller" : "Someone"} replied to your question about ${item} in ${sale}.`,
+				path: `${itemPath}#questions`,
+				action: "Read the reply",
+			};
 		case "followed_sale_scheduled":
 			return {
 				title: `${text(payload, "sellerName", "A seller you follow")} scheduled a new sale`,
@@ -813,6 +834,8 @@ function digestPhrase(type: NotificationType, n: number): string {
 			return plural("contested rescind", "contested rescinds");
 		case "seller_rescind_resolved":
 			return plural("rescind decided", "rescinds decided");
+		case "seller_new_question":
+			return plural("new question", "new questions");
 		default:
 			return plural("update", "updates");
 	}

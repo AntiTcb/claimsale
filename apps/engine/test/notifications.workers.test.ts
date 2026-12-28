@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 import { handleQueue } from "../src/handlers.ts";
 import { MailError, Mailer, mailerFor, type OutgoingMail } from "../src/mailer.ts";
 import {
+	commentPosted,
 	deliver,
 	handleSaleEvents,
 	messagePosted,
@@ -595,6 +596,90 @@ describe("messages", () => {
 		const { deps, run } = setup();
 		expect(await run(messagePosted(deps, { messageId: "nope" }))).toBe(false);
 	});
+});
+
+async function addComment(itemId: string, userId: string, parentId: string | null = null) {
+	const id = uid("comment");
+	await db
+		.prepare(
+			"INSERT INTO comments (id, item_id, user_id, parent_id, body, created_at) VALUES (?1, ?2, ?3, ?4, 'private words', 1)",
+		)
+		.bind(id, itemId, userId, parentId)
+		.run();
+	return id;
+}
+
+describe("item questions", () => {
+	it("[QA-notify] a question goes to the seller's digest, the answer to whoever asked, once each", async () => {
+		const { deps, run, mail, queued } = setup();
+		const sale = await makeSale({ items: [{ title: "Charizard" }] });
+		const asker = await addUser();
+		const question = await addComment(sale.itemIds[0]!, asker);
+		expect(await run(commentPosted(deps, { commentId: question }))).toBe(true);
+		expect(await run(commentPosted(deps, { commentId: question }))).toBe(true);
+		expect((await notificationsOf(sale.sellerId)).map((r) => [r.type, r.email_status])).toEqual([
+			["seller_new_question", "batched"],
+		]);
+		expect(await notificationsOf(asker)).toEqual([]);
+
+		const answer = await addComment(sale.itemIds[0]!, sale.sellerId, question);
+		await run(commentPosted(deps, { commentId: answer }));
+		expect(await notificationsOf(sale.sellerId)).toHaveLength(1);
+		const [row] = await notificationsOf(asker);
+		expect(row).toMatchObject({ type: "question_answered", email_status: "pending" });
+		expect(queued.at(-1)).toEqual({ body: { kind: "notify_deliver", ids: [row!.id] }, delaySeconds: 600 });
+		await db.prepare("UPDATE notifications SET email_due_at = 0 WHERE id = ?1").bind(row!.id).run();
+		await run(deliver(deps, [row!.id]));
+		expect(mail).toHaveLength(1);
+		expect(mail[0]!.text).toContain("The seller replied to your question");
+		expect(mail[0]!.text).toContain("#questions");
+		expect(mail[0]!.text).not.toContain("private words");
+	});
+
+	it("[QA-notify] another buyer's reply tells the seller and the asker; a reply to yourself only the seller", async () => {
+		const { deps, run } = setup();
+		const sale = await makeSale({ items: [{ title: "Charizard" }] });
+		const asker = await addUser();
+		const helper = await addUser();
+		const question = await addComment(sale.itemIds[0]!, asker);
+		const helped = await addComment(sale.itemIds[0]!, helper, question);
+		await run(commentPosted(deps, { commentId: helped }));
+		const followUp = await addComment(sale.itemIds[0]!, asker, question);
+		await run(commentPosted(deps, { commentId: followUp }));
+		expect((await notificationsOf(sale.sellerId)).map((r) => r.type)).toEqual([
+			"seller_new_question",
+			"seller_new_question",
+		]);
+		expect((await notificationsOf(asker)).map((r) => r.type)).toEqual(["question_answered"]);
+		expect(await notificationsOf(helper)).toEqual([]);
+	});
+
+	it("ignores a comment that was removed or never existed", async () => {
+		const { deps, run } = setup();
+		const sale = await makeSale({ items: [{ title: "Charizard" }] });
+		const question = await addComment(sale.itemIds[0]!, await addUser());
+		await db.prepare("UPDATE comments SET deleted_at = 2 WHERE id = ?1").bind(question).run();
+		expect(await run(commentPosted(deps, { commentId: question }))).toBe(false);
+		expect(await run(commentPosted(deps, { commentId: "nope" }))).toBe(false);
+		expect(await notificationsOf(sale.sellerId)).toEqual([]);
+	});
+
+	it("editing the item through the engine keeps its questions", async () => {
+		const sale = await makeSale({ items: [{ title: "Charizard", offers: "off" }] });
+		const buyer = await addUser();
+		const question = await addComment(sale.itemIds[0]!, buyer);
+		value(await claim(sale, buyer));
+		await vi.waitFor(
+			async () =>
+				expect(
+					await db.prepare("SELECT units_won FROM items WHERE id = ?1").bind(sale.itemIds[0]!).first(),
+				).toEqual({ units_won: 1 }),
+			{ timeout: 20_000, interval: 250 },
+		);
+		expect(await db.prepare("SELECT id FROM comments WHERE id = ?1").bind(question).first()).toEqual({
+			id: question,
+		});
+	}, 30_000);
 });
 
 describe("allowlist invites", () => {

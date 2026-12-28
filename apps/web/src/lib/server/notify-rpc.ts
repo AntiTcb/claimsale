@@ -13,6 +13,7 @@ type RpcResult<A> =
 /** The engine methods used here (the ENGINE service binding has them). */
 export interface NotifyRpc {
 	messagePosted(input: { messageId: string }): Promise<RpcResult<boolean>>;
+	commentPosted(input: { commentId: string }): Promise<RpcResult<boolean>>;
 	sendAllowlistInvites(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	listingsChanged(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	revokeLiveViewers(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
@@ -37,6 +38,10 @@ const bestEffort = <A>(what: string, run: () => Promise<RpcResult<A>>) =>
 /** A message was stored: the engine notifies the other side (MSG-email-unread). */
 export const notifyMessagePosted = (engine: NotifyRpc, messageId: string) =>
 	bestEffort("message notification", () => engine.messagePosted({ messageId }));
+
+/** A question or an answer about an item was stored: the engine tells the seller and the asker (QA-notify). */
+export const notifyCommentPosted = (engine: NotifyRpc, commentId: string) =>
+	bestEffort("question notification", () => engine.commentPosted({ commentId }));
 
 /** The invite list of a published private sale was saved: invite the new addresses (NOTIF-allowlist-invite). */
 export const requestAllowlistInvites = (engine: NotifyRpc, saleId: string, sellerId: string) =>

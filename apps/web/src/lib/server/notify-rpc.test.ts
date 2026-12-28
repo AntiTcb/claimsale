@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	buyerStandingChanged,
+	notifyCommentPosted,
 	notifyMessagePosted,
 	refreshLiveListings,
 	requestAllowlistInvites,
@@ -20,6 +21,7 @@ function engine(answer: "ok" | "rejected" | "throws") {
 	};
 	const rpc: NotifyRpc = {
 		messagePosted: respond,
+		commentPosted: respond,
 		sendAllowlistInvites: respond,
 		listingsChanged: respond,
 		revokeLiveViewers: respond,
@@ -35,6 +37,13 @@ function engine(answer: "ok" | "rejected" | "throws") {
 }
 
 describe("notification RPC from the web Worker", () => {
+	it("[QA-notify] tells the engine about a new question, and never fails the page", async () => {
+		const { rpc, calls } = engine("ok");
+		expect(await Effect.runPromise(notifyCommentPosted(rpc, "c1"))).toBe(true);
+		expect(calls).toEqual([{ commentId: "c1" }]);
+		expect(await Effect.runPromise(notifyCommentPosted(engine("throws").rpc, "c1"))).toBe(false);
+	});
+
 	it("[MSG-email-unread] tells the engine about a new message", async () => {
 		const { rpc, calls } = engine("ok");
 		expect(await Effect.runPromise(notifyMessagePosted(rpc, "m1"))).toBe(true);

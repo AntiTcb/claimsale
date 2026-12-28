@@ -1,6 +1,13 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { sales, users } from "./schema.ts";
+import {
+	type AnySQLiteColumn,
+	index,
+	integer,
+	sqliteTable,
+	text,
+	uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+import { items, sales, users } from "./schema.ts";
 
 /**
  * Notifications and messaging (milestone 9, WS-K; PLAN §3 "Messaging", §5 "Notifications").
@@ -88,4 +95,28 @@ export const messageAttachments = sqliteTable(
 		createdAt: millis("created_at").notNull(),
 	},
 	(t) => [index("message_attachments_message").on(t.messageId)],
+);
+
+/**
+ * Per-item Q&A (PLAN §3 "Q&A", QA-threads): a question, or an answer with the question as its
+ * parent. Never linked to claims. Bodies are user content: never logged.
+ */
+export const comments = sqliteTable(
+	"comments",
+	{
+		id: text("id").primaryKey(),
+		itemId: text("item_id")
+			.notNull()
+			.references(() => items.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		/** The question this answers; null for a question. */
+		parentId: text("parent_id").references((): AnySQLiteColumn => comments.id, { onDelete: "cascade" }),
+		body: text("body").notNull(),
+		createdAt: millis("created_at").notNull(),
+		/** Removed by its author, the seller or an admin; the text is kept for reports. */
+		deletedAt: millis("deleted_at"),
+	},
+	(t) => [index("comments_item").on(t.itemId, t.createdAt)],
 );

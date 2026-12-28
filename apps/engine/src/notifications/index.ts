@@ -44,6 +44,7 @@ import {
 	insertNotifications,
 	invoiceLinesFor,
 	loadInviteSale,
+	loadPostedComment,
 	loadPostedMessage,
 	loadSaleContext,
 	markFailed,
@@ -400,6 +401,24 @@ export const MessagePostedInput = Schema.Struct({
 });
 export type MessagePostedInput = typeof MessagePostedInput.Type;
 
+/** Emails this notification after MESSAGE_EMAIL_DELAY, unless it was read by then (MSG-email-unread). */
+const queueUnreadEmail = (deps: NotifyDeps, dedupeKey: string) =>
+	Effect.gen(function* () {
+		const ids = yield* Effect.tryPromise(() =>
+			deps.db
+				.prepare("SELECT id FROM notifications WHERE dedupe_key = ?1 AND email_status = 'pending'")
+				.bind(dedupeKey)
+				.all<{ id: string }>(),
+		);
+		if (ids.results.length === 0) return;
+		yield* Effect.tryPromise(() =>
+			deps.queue.send(
+				{ kind: "notify_deliver", ids: ids.results.map((r) => r.id) },
+				{ contentType: "json", delaySeconds: MESSAGE_EMAIL_DELAY / 1000 },
+			),
+		);
+	});
+
 /**
  * A new message: an in-app notification for the other side now, an email only if it is
  * still unread after MESSAGE_EMAIL_DELAY.
@@ -426,20 +445,50 @@ export const messagePosted = (deps: NotifyDeps, input: unknown) =>
 				},
 			},
 		]);
-		const ids = yield* Effect.tryPromise(() =>
-			deps.db
-				.prepare("SELECT id FROM notifications WHERE dedupe_key = ?1 AND email_status = 'pending'")
-				.bind(`message:${messageId}`)
-				.all<{ id: string }>(),
-		);
-		if (ids.results.length > 0) {
-			yield* Effect.tryPromise(() =>
-				deps.queue.send(
-					{ kind: "notify_deliver", ids: ids.results.map((r) => r.id) },
-					{ contentType: "json", delaySeconds: MESSAGE_EMAIL_DELAY / 1000 },
-				),
-			);
+		yield* queueUnreadEmail(deps, `message:${messageId}`);
+		return true;
+	});
+
+// ---------------------------------------------------------------------------
+// Item Q&A (the web Worker stores the comments)
+
+export const CommentPostedInput = Schema.Struct({
+	commentId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+});
+export type CommentPostedInput = typeof CommentPostedInput.Type;
+
+/**
+ * A question or an answer was posted: tells the seller (in their digest) and whoever asked
+ * (like a message: email only if still unread later), but never the author.
+ *
+ * @spec QA-notify
+ */
+export const commentPosted = (deps: NotifyDeps, input: unknown) =>
+	Effect.gen(function* () {
+		const { commentId } = yield* Schema.decodeUnknownEffect(CommentPostedInput)(input);
+		const comment = yield* loadPostedComment(deps.db, commentId);
+		if (!comment) return false;
+		const { authorId, askerId, sellerId, ...about } = comment;
+		const answerKey = `comment:${commentId}:asker`;
+		const drafts: NotificationDraft[] = [];
+		if (authorId !== sellerId) {
+			drafts.push({
+				userId: sellerId,
+				type: "seller_new_question",
+				dedupeKey: `comment:${commentId}:seller`,
+				payload: about,
+			});
 		}
+		if (askerId !== null && askerId !== authorId) {
+			drafts.push({
+				userId: askerId,
+				type: "question_answered",
+				dedupeKey: answerKey,
+				payload: { ...about, fromSeller: authorId === sellerId ? 1 : 0 },
+			});
+		}
+		yield* writeNotifications(deps, drafts);
+		yield* queueUnreadEmail(deps, answerKey);
 		return true;
 	});
 

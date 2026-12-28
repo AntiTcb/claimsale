@@ -471,6 +471,37 @@ export const loadPostedMessage = (db: D1Database, messageId: string) =>
 	});
 
 // ---------------------------------------------------------------------------
+// Item Q&A
+
+export interface PostedComment {
+	readonly authorId: string;
+	/** Who asked the question this answers; null when it is a question itself. */
+	readonly askerId: string | null;
+	readonly itemId: string;
+	readonly itemTitle: string;
+	readonly saleId: string;
+	readonly saleSlug: string;
+	readonly saleTitle: string;
+	readonly sellerId: string;
+}
+
+export const loadPostedComment = (db: D1Database, commentId: string) =>
+	d1("posted comment", () =>
+		db
+			.prepare(
+				`SELECT c.user_id AS authorId, p.user_id AS askerId, i.id AS itemId, i.title AS itemTitle,
+					s.id AS saleId, s.slug AS saleSlug, s.title AS saleTitle, s.seller_id AS sellerId
+				FROM comments c
+				LEFT JOIN comments p ON p.id = c.parent_id
+				JOIN items i ON i.id = c.item_id
+				JOIN sales s ON s.id = i.sale_id
+				WHERE c.id = ?1 AND c.deleted_at IS NULL`,
+			)
+			.bind(commentId)
+			.first<PostedComment>(),
+	);
+
+// ---------------------------------------------------------------------------
 // Allowlist invites
 
 export interface InviteSale {

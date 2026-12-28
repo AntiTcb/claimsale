@@ -24,10 +24,12 @@ import { handleQueue, handleScheduled } from "./handlers.ts";
 import { health, type HealthReport } from "./health.ts";
 import { mailerFor } from "./mailer.ts";
 import {
+	commentPosted,
 	messagePosted,
 	requestAllowlistInvites,
 	sweepNotifications,
 	type InviteRequestInput,
+	type CommentPostedInput,
 	type MessagePostedInput,
 	type NotifyDeps,
 } from "./notifications/index.ts";
@@ -273,6 +275,15 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 			this.env,
 			"engine.notifications.message_posted",
 			messagePosted(notifyDeps(this.env), input),
+		);
+	}
+
+	/** The web Worker stored a question or an answer about an item (QA-notify). */
+	async commentPosted(input: CommentPostedInput): Promise<RpcResult<boolean>> {
+		return runForRpc(
+			this.env,
+			"engine.notifications.comment_posted",
+			commentPosted(notifyDeps(this.env), input),
 		);
 	}
 

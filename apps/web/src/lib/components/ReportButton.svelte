@@ -7,13 +7,13 @@
 	import { REPORT_REASON_LABELS, type ReportReason } from "#lib/report-reasons.ts";
 
 	/**
-	 * "Report" for a sale, a user or a message (ADMIN-report-queue, MSG-report): a form in a modal.
+	 * "Report" for a sale, a user, a message or a Q&A comment (ADMIN-report-queue, MSG-report, QA-report): a form in a modal.
 	 * It posts to the page's `?/report`
 	 * action, which works out the target on the server (user IDs never reach the page) and
 	 * files it with WS-I's `fileReport`. Signed-out visitors get a sign-in link instead.
 	 */
 	interface Props {
-		kind: "sale" | "user" | "message";
+		kind: "sale" | "user" | "message" | "comment";
 		/** What the screen reader hears after "Report", e.g. "this sale". */
 		what: string;
 		signedIn?: boolean;
@@ -21,21 +21,25 @@
 		next?: string;
 		/** The reported message, for `kind` "message". */
 		messageId?: string;
+		/** The reported question or answer, for `kind` "comment". */
+		commentId?: string;
 		/** The page's form result for the report action, if any. */
 		result?: { reported?: boolean; reportError?: string } | null;
 	}
 
-	let { kind, what, signedIn = true, next = "/", messageId, result = null }: Props = $props();
+	let { kind, what, signedIn = true, next = "/", messageId, commentId, result = null }: Props = $props();
 
 	const REASONS: Record<Props["kind"], ReportReason[]> = {
 		sale: ["counterfeit", "stolen_photo", "prohibited_item", "scam", "other"],
 		user: ["scam", "harassment", "spam", "off_platform_payment", "counterfeit", "other"],
 		message: [...REPORT_REASONS],
+		comment: [...REPORT_REASONS],
 	};
 	const HIDDEN_FROM: Record<Props["kind"], string> = {
 		sale: "the seller",
 		user: "the person",
 		message: "the sender",
+		comment: "the person who wrote it",
 	};
 	// Open when there's already a result, so the thanks or the error is seen.
 	let open = $state(untrack(() => result !== null));
@@ -72,6 +76,7 @@
 				class="mt-3 flex flex-col gap-4"
 			>
 				{#if messageId}<input type="hidden" name="messageId" value={messageId} />{/if}
+				{#if commentId}<input type="hidden" name="commentId" value={commentId} />{/if}
 				<p class="text-sm text-zinc-600 dark:text-zinc-300">
 					Only ClaimSale's admins see your report, not {HIDDEN_FROM[kind]}.
 				</p>
