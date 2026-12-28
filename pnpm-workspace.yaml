@@ -36,8 +36,8 @@ catalog:
   drizzle-kit: 0.31.11
   uuidv7: 1.2.1
   # Item import, parsed in the browser (PLAN §3c.4)
-  papaparse: 5.7.1
-  "@types/papaparse": 5.5.2
+  papaparse: 5.7.2
+  "@types/papaparse": 5.5.3
   read-excel-file: 9.3.17
   fflate: 0.8.3
   # Image decoding in WASM; runs inside Workers (TECH_STACK S33)
