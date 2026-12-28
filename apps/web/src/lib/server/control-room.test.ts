@@ -11,6 +11,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { addUser } from "../../../test/fixtures.ts";
+import { blockUser } from "./blocks.ts";
 import { loadControlRoom, moveInQueue, runControlAction, type ControlRoomEngine } from "./control-room.ts";
 
 const T = 1_800_000_000_000;
@@ -143,7 +144,7 @@ beforeEach(seed);
 
 describe("loading the control room", () => {
 	it("[SM-4.2-ranking] shows winners, the ranked queue, counters, take-backs and rescinds", async () => {
-		const room = await loadControlRoom(db, "s1");
+		const room = await loadControlRoom(db, "s1", "seller");
 		const [charizard, pikachu] = room.items;
 		expect(charizard!.winners.map((e) => [e.id, e.invoiceStatus])).toEqual([["e-win", "buyer_paid"]]);
 		expect(charizard!.queue.map((e) => e.id)).toEqual(["e-misty", "e-brock", "e-gary"]);
@@ -167,7 +168,7 @@ describe("loading the control room", () => {
 	});
 
 	it("[REP-buyer-record] shows each claimant's record; a contested rescind counts for no one", async () => {
-		const room = await loadControlRoom(db, "s1");
+		const room = await loadControlRoom(db, "s1", "seller");
 		expect(room.buyers["ash"]).toMatchObject({
 			handle: "ash",
 			record: { completedPurchases: 0, nonPay: 1, takebacks: 0, violations: 0 },
@@ -177,11 +178,27 @@ describe("loading the control room", () => {
 		expect(JSON.stringify(room)).not.toContain("@example.test");
 	});
 
+	it("[REP-seller-history] [BLOCK-seller-list] shows this seller's history with a claimant, and who is blocked", async () => {
+		await blockUser(db, "seller", "misty", "", T);
+		const { buyers } = await loadControlRoom(db, "s1", "seller");
+		expect(buyers["ash"]).toMatchObject({
+			blocked: false,
+			history: { completed: 0, events: [{ kind: "non_pay", itemTitle: "Pikachu", saleTitle: "Sale" }] },
+		});
+		expect(buyers["misty"]).toMatchObject({ blocked: true });
+		expect(buyers["misty"]?.history).toBeUndefined();
+	});
+
 	it("is empty for a sale without items", async () => {
 		await db
 			.insert(sales)
 			.values({ id: "s2", sellerId: "seller", slug: "s2", title: "Empty", createdAt: T, updatedAt: T });
-		expect(await loadControlRoom(db, "s2")).toEqual({ items: [], buyers: {}, takebacks: [], rescinds: [] });
+		expect(await loadControlRoom(db, "s2", "seller")).toEqual({
+			items: [],
+			buyers: {},
+			takebacks: [],
+			rescinds: [],
+		});
 	});
 });
 

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { formatCents, MIN_RESCIND_EXPLANATION } from "@claimsale/core";
 	import type { Action } from "svelte/action";
+	import BuyerNotes from "./BuyerNotes.svelte";
 	import Countdown from "./Countdown.svelte";
 	import {
 		buyerLabel,
-		describeRecord,
 		RESCIND_REASON_OPTIONS,
 		type BuyerSummary,
 		type ControlItem,
@@ -30,10 +30,6 @@
 
 	const freeUnits = $derived(Math.max(0, item.quantity - item.winners.length));
 	const who = (entry: QueueEntry) => buyerLabel(buyers[entry.buyerId]);
-	const record = (entry: QueueEntry) => {
-		const buyer = buyers[entry.buyerId];
-		return buyer ? describeRecord(buyer.record) : "";
-	};
 	const paid = (entry: QueueEntry) => entry.invoiceStatus === "buyer_paid" || entry.invoiceStatus === "paid";
 	const kindLabel = (entry: QueueEntry) => (entry.kind === "claim" ? "Claim" : "Offer");
 	const STATE_LABELS: Record<string, string> = {
@@ -96,7 +92,7 @@
 								· invoice {entry.invoiceStatus.replace("_", " ")}</span
 							>{/if}
 					</p>
-					<p class="text-xs text-zinc-600 dark:text-zinc-400">{record(entry)}</p>
+					{#if buyers[entry.buyerId]}<BuyerNotes buyer={buyers[entry.buyerId]!} {enhance} />{/if}
 					<details class="mt-2">
 						<summary class="cursor-pointer text-sm underline">Rescind {who(entry)}'s claim</summary>
 						<form method="POST" action="?/rescind" use:enhance class="mt-2 flex flex-col gap-2">
@@ -155,7 +151,7 @@
 								· accepted counter {formatCents(entry.counterCents)}</span
 							>{/if}
 					</p>
-					<p class="text-xs text-zinc-600 dark:text-zinc-400">{record(entry)}</p>
+					{#if buyers[entry.buyerId]}<BuyerNotes buyer={buyers[entry.buyerId]!} {enhance} />{/if}
 					<div class="mt-2 flex flex-wrap items-start gap-2">
 						{#if freeUnits > 0}
 							<form method="POST" action="?/award" use:enhance>

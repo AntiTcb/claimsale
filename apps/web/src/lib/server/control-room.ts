@@ -30,6 +30,8 @@ import type {
 	SaleRescind,
 } from "#lib/control-room.ts";
 import { parsePrice } from "#lib/listing-input.ts";
+import { blockedAmong } from "./blocks.ts";
+import { sellerBuyerHistory } from "./buyer-history.ts";
 import { field } from "./forms.ts";
 
 /**
@@ -147,8 +149,32 @@ export async function buyerSummaries(
 	return out;
 }
 
+/**
+ * The claimants' records, with this seller's own history and blocks.
+ *
+ * @spec REP-seller-history
+ * @spec BLOCK-seller-list
+ */
+async function sellerBuyers(
+	db: Db,
+	sellerId: string,
+	buyerIds: readonly string[],
+): Promise<Record<string, BuyerSummary>> {
+	const [summaries, history, blocked] = await Promise.all([
+		buyerSummaries(db, buyerIds),
+		sellerBuyerHistory(db, sellerId, buyerIds),
+		blockedAmong(db, sellerId, buyerIds),
+	]);
+	return Object.fromEntries(
+		Object.entries(summaries).map(([id, buyer]) => [
+			id,
+			{ ...buyer, history: history[id], blocked: blocked.has(id) },
+		]),
+	);
+}
+
 /** Everything the control room shows for one of the seller's sales. */
-export async function loadControlRoom(db: Db, saleId: string): Promise<ControlRoom> {
+export async function loadControlRoom(db: Db, saleId: string, sellerId: string): Promise<ControlRoom> {
 	const itemRows = await db
 		.select({
 			id: items.id,
@@ -250,7 +276,7 @@ export async function loadControlRoom(db: Db, saleId: string): Promise<ControlRo
 	];
 	return {
 		items: controlItems,
-		buyers: await buyerSummaries(db, buyerIds),
+		buyers: await sellerBuyers(db, sellerId, buyerIds),
 		takebacks,
 		rescinds: saleRescinds,
 	};
