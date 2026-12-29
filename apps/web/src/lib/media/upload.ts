@@ -19,7 +19,7 @@ export const kindOf = (file: File): AnswerMediaKind =>
  */
 export async function prepareVideo(file: Blob): Promise<Blob> {
 	if (file.size > ANSWER_VIDEO_MAX_BYTES) {
-		const mb = ANSWER_VIDEO_MAX_BYTES / 1024 / 1024;
+		const mb = ANSWER_VIDEO_MAX_BYTES / 1_000_000;
 		throw new MediaError(`This video is over ${mb} MB. Film a shorter one, or in 1080p instead of 4K.`);
 	}
 	const bytes = new Uint8Array(await file.arrayBuffer());

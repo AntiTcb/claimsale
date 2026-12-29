@@ -25,8 +25,8 @@ import { consume, type Limit } from "./rate-limit.ts";
  * that the uploader is the item's seller.
  */
 
-/** Uploads per seller per hour: videos are large. */
-export const ANSWER_MEDIA_LIMIT: Limit = { windowMs: 3_600_000, max: 60 };
+/** Uploads per seller per hour: ten answers with as much as one can hold. */
+export const ANSWER_MEDIA_LIMIT: Limit = { windowMs: 3_600_000, max: 150 };
 
 export type AnswerMediaRejection = Rejection<"rate_limited" | "too_large" | "too_long" | "unreadable">;
 type Uploaded = Result<{ id: string; kind: AnswerMediaKind }, AnswerMediaRejection>;
@@ -108,7 +108,7 @@ export async function addAnswerVideo(
 	if (!Number.isSafeInteger(length) || length <= 0)
 		return reject("unreadable", "This video couldn't be read. Try again.");
 	if (length > ANSWER_VIDEO_MAX_BYTES)
-		return reject("too_large", `Videos can be up to ${ANSWER_VIDEO_MAX_BYTES / 1024 / 1024} MB`);
+		return reject("too_large", `Videos can be up to ${ANSWER_VIDEO_MAX_BYTES / 1_000_000} MB`);
 	if (!(await allowed(db, upload.uploaderId, now))) return limited();
 
 	const scrubber = new Mp4Scrubber();

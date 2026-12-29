@@ -109,10 +109,10 @@ describe("ItemQuestions", () => {
 		const { unmount } = await render(ItemQuestions, props);
 		await page.getByRole("button", { name: "Reply to @ash" }).click();
 		await expect.element(page.getByRole("textbox", { name: "Your reply" })).toBeVisible();
-		await expect.element(page.getByLabelText(/Photos or video/)).not.toBeInTheDocument();
+		await expect.element(page.getByLabelText(/Photos or videos/)).not.toBeInTheDocument();
 		await unmount();
 		await render(ItemQuestions, { ...props, isSeller: true, canAsk: false });
 		await page.getByRole("button", { name: "Answer to @ash" }).click();
-		await expect.element(page.getByLabelText(/Photos or video/)).toBeVisible();
+		await expect.element(page.getByLabelText(/Photos or videos/)).toBeVisible();
 	});
 });

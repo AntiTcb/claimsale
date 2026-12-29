@@ -41,9 +41,9 @@ test.describe("item questions", () => {
 		await page.getByLabel("Your answer").fill("None, pack fresh.");
 		// A photo and a video of the back (QA-media); the clip has a location in its metadata.
 		await page
-			.getByLabel("Photos or video")
+			.getByLabel("Photos or videos")
 			.setInputFiles([fileURLToPath(new URL("answer-clip.mp4", import.meta.url))]);
-		await page.getByLabel("Photos or video").setInputFiles([await photo(page, "#336699")]);
+		await page.getByLabel("Photos or videos").setInputFiles([await photo(page, "#336699")]);
 		await expect(page.getByText("2 ready to post")).toBeAttached();
 		await page.getByRole("button", { name: "Post answer" }).click();
 		await expect(page.getByTestId("answer")).toContainText("None, pack fresh.");

@@ -3,6 +3,7 @@ import {
 	ANSWER_MAX_PHOTOS,
 	canComment,
 	checkAnswerMedia,
+	ANSWER_MAX_VIDEOS,
 	COMMENT_MAX_LENGTH,
 	commentThreads,
 	validateComment,
@@ -25,6 +26,7 @@ const comment = (
 });
 
 const photos = (n: number): AnswerMediaKind[] => Array.from({ length: n }, () => "photo");
+const videos = (n: number): AnswerMediaKind[] => Array.from({ length: n }, () => "video");
 
 describe("who can post", () => {
 	it.each([
@@ -58,9 +60,11 @@ describe("photos and video", () => {
 	const answer = { isSeller: true, kind: "answer" } as const;
 
 	it("[QA-media] only the seller's answers take them, and only so many", () => {
-		expect(code(checkAnswerMedia([...photos(ANSWER_MAX_PHOTOS), "video"], answer))).toBe("ok");
+		expect(code(checkAnswerMedia([...photos(ANSWER_MAX_PHOTOS), ...videos(ANSWER_MAX_VIDEOS)], answer))).toBe(
+			"ok",
+		);
 		expect(code(checkAnswerMedia(photos(ANSWER_MAX_PHOTOS + 1), answer))).toBe("too_much_media");
-		expect(code(checkAnswerMedia(["video", "video"], answer))).toBe("too_much_media");
+		expect(code(checkAnswerMedia(videos(ANSWER_MAX_VIDEOS + 1), answer))).toBe("too_much_media");
 		expect(code(checkAnswerMedia(["photo"], { isSeller: false, kind: "answer" }))).toBe("media_not_allowed");
 		expect(code(checkAnswerMedia(["photo"], { isSeller: true, kind: "question" }))).toBe("media_not_allowed");
 		expect(code(checkAnswerMedia([], { isSeller: false, kind: "question" }))).toBe("ok");

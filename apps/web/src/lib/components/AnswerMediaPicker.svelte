@@ -1,12 +1,17 @@
 <script lang="ts">
-	import { ANSWER_MAX_PHOTOS, ANSWER_MAX_VIDEOS, ANSWER_VIDEO_MAX_SECONDS } from "@claimsale/core";
+	import {
+		ANSWER_MAX_PHOTOS,
+		ANSWER_MAX_VIDEOS,
+		ANSWER_VIDEO_MAX_BYTES,
+		ANSWER_VIDEO_MAX_SECONDS,
+	} from "@claimsale/core";
 	import { onDestroy } from "svelte";
 	import { PhotoError } from "#lib/images/resize.ts";
 	import { Mp4Error } from "#lib/media/mp4.ts";
 	import { kindOf, MediaError, uploadAnswerFile } from "#lib/media/upload.ts";
 
 	/**
-	 * Adds photos and a video to the seller's answer (QA-media). Each file uploads as soon as it is
+	 * Adds photos and videos to the seller's answer (QA-media). Each file uploads as soon as it is
 	 * picked; the form then sends only their IDs. Needs JavaScript, like the other photo uploads.
 	 */
 	interface Props {
@@ -53,8 +58,7 @@
 		for (const file of files) {
 			const kind = kindOf(file);
 			if (picked.filter((p) => p.kind === kind).length >= LIMIT[kind]) {
-				const most = kind === "photo" ? `at most ${ANSWER_MAX_PHOTOS} photos` : "one video";
-				problems = [...problems, `${file.name}: add ${most} per answer.`];
+				problems = [...problems, `${file.name}: add at most ${LIMIT[kind]} ${kind}s per answer.`];
 				continue;
 			}
 			const key = nextKey++;
@@ -96,7 +100,7 @@
 
 <div class="flex w-full flex-col gap-2">
 	{#if picked.length > 0}
-		<ul class="flex flex-wrap gap-3" aria-label="Photos and video to post">
+		<ul class="flex flex-wrap gap-3" aria-label="Photos and videos to post">
 			{#each picked as p (p.key)}
 				<li class="flex w-28 flex-col gap-1 text-sm" data-testid="picked-media">
 					{#if p.id !== null}<input type="hidden" name="mediaId" value={p.id} />{/if}
@@ -134,10 +138,10 @@
 	{/if}
 	{#if !full}
 		<label class="text-sm">
-			<span class="block font-medium">Photos or video</span>
+			<span class="block font-medium">Photos or videos</span>
 			<span class="block text-zinc-600 dark:text-zinc-400">
-				Up to {ANSWER_MAX_PHOTOS} photos and one video of {ANSWER_VIDEO_MAX_SECONDS} seconds. We remove the location
-				from both.
+				Up to {ANSWER_MAX_PHOTOS} photos, and {ANSWER_MAX_VIDEOS} videos of {ANSWER_VIDEO_MAX_SECONDS} seconds and
+				{ANSWER_VIDEO_MAX_BYTES / 1_000_000} MB each. We remove the location from all of them.
 			</span>
 			<input
 				type="file"

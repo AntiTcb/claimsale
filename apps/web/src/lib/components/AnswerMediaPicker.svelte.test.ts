@@ -19,7 +19,7 @@ const upload = async (_: unknown, f: File) => {
 describe("AnswerMediaPicker", () => {
 	it("[QA-media] uploads what's picked, in order, and sends only what's left", async () => {
 		await render(AnswerMediaPicker, { ...target, upload });
-		await userEvent.upload(page.getByLabelText(/Photos or video/), [
+		await userEvent.upload(page.getByLabelText(/Photos or videos/), [
 			file("a.png"),
 			file("b.mp4"),
 			file("c.png"),
@@ -33,14 +33,13 @@ describe("AnswerMediaPicker", () => {
 
 	it("[QA-media] says which file failed or was one too many, and keeps the rest", async () => {
 		await render(AnswerMediaPicker, { ...target, upload });
-		await userEvent.upload(page.getByLabelText(/Photos or video/), [
-			file("one.mp4"),
-			file("two.mp4"),
+		await userEvent.upload(page.getByLabelText(/Photos or videos/), [
+			...["1", "2", "3", "4", "5", "6"].map((n) => file(`${n}.mp4`)),
 			file("bad.png"),
 		]);
-		await expect.element(page.getByText("two.mp4: add one video per answer.")).toBeVisible();
+		await expect.element(page.getByText("6.mp4: add at most 5 videos per answer.")).toBeVisible();
 		await expect.element(page.getByText("bad.png: Too blurry.")).toBeVisible();
-		await expect.element(page.getByText("1 ready to post")).toBeInTheDocument();
-		expect(ids()).toEqual(["id-one.mp4"]);
+		await expect.element(page.getByText("5 ready to post")).toBeInTheDocument();
+		expect(ids()).toEqual(["1", "2", "3", "4", "5"].map((n) => `id-${n}.mp4`));
 	});
 });

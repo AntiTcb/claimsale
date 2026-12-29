@@ -8,11 +8,11 @@ import { ok, reject, type Rejection, type Result } from "./common.ts";
 export const COMMENT_MAX_LENGTH = 1000;
 
 /** What a seller may attach to one answer (D74). */
-export const ANSWER_MAX_PHOTOS = 4;
-export const ANSWER_MAX_VIDEOS = 1;
+export const ANSWER_MAX_PHOTOS = 10;
+export const ANSWER_MAX_VIDEOS = 5;
 export const ANSWER_VIDEO_MAX_SECONDS = 60;
-/** Cloudflare refuses request bodies over 100 MB. */
-export const ANSWER_VIDEO_MAX_BYTES = 90 * 1024 * 1024;
+/** 100 MB, the largest request body Cloudflare accepts: raising it needs a multipart upload. */
+export const ANSWER_VIDEO_MAX_BYTES = 100_000_000;
 
 export const ANSWER_MEDIA_KINDS = ["photo", "video"] as const;
 export type AnswerMediaKind = (typeof ANSWER_MEDIA_KINDS)[number];
@@ -74,7 +74,8 @@ export function checkAnswerMedia(
 	if (!by.isSeller || by.kind !== "answer")
 		return reject("media_not_allowed", "Only the seller can add photos or video to an answer");
 	const videos = kinds.filter((k) => k === "video").length;
-	if (videos > ANSWER_MAX_VIDEOS) return reject("too_much_media", "Add one video per answer");
+	if (videos > ANSWER_MAX_VIDEOS)
+		return reject("too_much_media", `Add at most ${ANSWER_MAX_VIDEOS} videos per answer`);
 	if (kinds.length - videos > ANSWER_MAX_PHOTOS)
 		return reject("too_much_media", `Add at most ${ANSWER_MAX_PHOTOS} photos per answer`);
 	return ok(true);

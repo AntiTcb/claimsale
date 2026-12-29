@@ -1,4 +1,4 @@
-import { ANSWER_VIDEO_MAX_BYTES } from "@claimsale/core";
+import { ANSWER_MAX_VIDEOS, ANSWER_VIDEO_MAX_BYTES } from "@claimsale/core";
 import { createDb, eq, type Db } from "@claimsale/db";
 import { commentMedia, comments } from "@claimsale/db/messaging";
 import { items, sales } from "@claimsale/db/schema";
@@ -127,7 +127,8 @@ describe("answering with them", () => {
 		const other = { id: "i2", sellerId: "seller" };
 		const q2 = await postComment(db, { item: other, saleStatus: "live", questionId: null }, ash, "Hi", T);
 		expect(code(await answer(seller, q2.ok ? q2.value.id : "", [one], "", other))).toBe("media_missing");
-		const videos = [await idOf(video(mp4Bytes())), await idOf(video(mp4Bytes()))];
+		const videos: string[] = [];
+		for (let i = 0; i <= ANSWER_MAX_VIDEOS; i++) videos.push(await idOf(video(mp4Bytes())));
 		expect(code(await answer(seller, q, videos))).toBe("too_much_media");
 		expect(await db.select().from(comments).where(eq(comments.userId, "seller")).all()).toEqual([]);
 	});
