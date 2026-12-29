@@ -66,6 +66,7 @@ describe("asking and answering", () => {
 					mine: false,
 					canRemove: false,
 					paymentWarning: false,
+					media: [],
 					createdAt: T,
 				},
 				answers: [expect.objectContaining({ body: "None", fromSeller: true })],

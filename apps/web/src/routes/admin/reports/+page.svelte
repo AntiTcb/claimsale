@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import AnswerMedia from "#lib/components/AnswerMedia.svelte";
 	import { REPORT_REASON_LABELS } from "#lib/report-reasons.ts";
 	import type { PageProps } from "./$types";
 	import { useDates } from "#lib/time-zone.svelte.ts";
@@ -47,6 +48,7 @@
 						>
 							{report.messageBody}
 						</blockquote>
+						<AnswerMedia media={report.media} />
 						{#if report.messageSenderId}
 							<p><a href="/admin/users?id={report.messageSenderId}" class="underline">Author's account</a></p>
 						{/if}

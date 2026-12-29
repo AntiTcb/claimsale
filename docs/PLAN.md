@@ -86,6 +86,7 @@ one giant post where every item is a photo and every claim is a comment.
 | D71 | **Discord posts:** scheduled, live, closed and item sold out, each optional. The seller turns posting on **per sale**, private sales included (title and link only). | 2026-12-28 |
 | D72 | **A promoted buyer's invoice follows auto-send:** when automatic rescind passes an item on, the next buyer's invoice is sent at once if the sale has auto-send at close on; otherwise it stays a draft. | 2026-12-28 |
 | D73 | **Failed Pro renewal: 7 days of grace.** The account keeps Pro for 7 days after the failed renewal, with a notice to update the card. | 2026-12-28 |
+| D74 | **Sellers can answer an item question with photos and video**, since buyers often want a specific shot or a clip of the condition. Free and Pro alike. The limits (4 photos and one 60-second, 90 MB video per answer) are defaults, not yet confirmed. | 2026-12-29 |
 
 The detailed behavior spec for claims, offers, take-backs and invoices lives in
 [`STATE_MACHINES.md`](./STATE_MACHINES.md).
@@ -234,6 +235,8 @@ Any account can be both a buyer and a seller.
 ### Q&A
 - A threaded comment area per item. The seller's answers are highlighted.
 - Separate from claims, so "is this still available?" never counts as a claim.
+- The seller can add photos and a video to an answer (D74). They aren't item photos: they don't count
+  toward the photo limit and skip the duplicate check (D63); a reported answer shows them to the admin.
 - Rules: STATE_MACHINES §10, `QA-*`.
 
 ### TCG catalog and item model (D59, D60)
@@ -700,6 +703,8 @@ invoices         id, sale_id, buyer_id, status, subtotal_cents, shipping_cents,
 invoice_lines    id, invoice_id, entry_id, description, amount_cents, refund_owed
 
 comments         id, item_id, user_id, parent_id, body, created_at, deleted_at
+comment_media    id, item_id, uploader_id, comment_id (null until posted), kind ('photo'|'video'),
+                 r2_key, content_type, bytes, width, height, duration_ms, created_at
 
 follows          follower_id, seller_id
 blocks           seller_id, blocked_user_id, reason
@@ -791,6 +796,7 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 
 /api/sales/[id]/live            WebSocket upgrade → SaleRoom DO
 /api/uploads                    presign or receive image uploads
+/api/answer-media               a seller's photo or video for a Q&A answer; /[id] serves it
 /og/s/[slug].png                dynamic share image (generated with Satori)
 ```
 

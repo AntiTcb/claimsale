@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
+import { removeUnpostedMedia } from "./answer-media.ts";
 import {
 	CATALOG_CRON,
 	catalogCron,
@@ -515,6 +516,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 		);
 		await run(this.env, "engine.cron.photos", requeueStalePhotos(this.env));
 		await run(this.env, "engine.cron.exports", expireExports({ db: this.env.DB, bucket: this.env.IMAGES }));
+		await run(
+			this.env,
+			"engine.cron.answer_media",
+			removeUnpostedMedia({ db: this.env.DB, bucket: this.env.IMAGES }),
+		);
 		await run(
 			this.env,
 			"engine.cron.notifications",

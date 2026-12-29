@@ -1,3 +1,14 @@
+/** A photo or video on one of the seller's answers (QA-media). */
+export interface AnswerMediaView {
+	readonly id: string;
+	readonly kind: "photo" | "video";
+	readonly url: string;
+	readonly width: number;
+	readonly height: number;
+}
+
+export const answerMediaUrl = (id: string) => `/api/answer-media/${id}`;
+
 /** A question or an answer as the item page gets it: never the author's account ID or email. */
 export interface CommentView {
 	readonly id: string;
@@ -9,6 +20,8 @@ export interface CommentView {
 	readonly canRemove: boolean;
 	/** It looks like a payment request outside the invoice (MSG-payment-warning). */
 	readonly paymentWarning: boolean;
+	/** Empty once removed, and always empty for buyers' comments. */
+	readonly media: readonly AnswerMediaView[];
 	readonly createdAt: number;
 }
 

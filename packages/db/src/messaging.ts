@@ -152,6 +152,40 @@ export const comments = sqliteTable(
 	(t) => [index("comments_item").on(t.itemId, t.createdAt)],
 );
 
+export const COMMENT_MEDIA_KINDS = ["photo", "video"] as const;
+
+/**
+ * Photos and videos of the seller's answers (QA-media), in R2 (the IMAGES bucket, under
+ * `answers/`). Uploaded before the answer is posted: until then `comment_id` is null, and the
+ * engine's cron removes what was never posted (QA-media-cleanup).
+ */
+export const commentMedia = sqliteTable(
+	"comment_media",
+	{
+		id: text("id").primaryKey(),
+		itemId: text("item_id")
+			.notNull()
+			.references(() => items.id, { onDelete: "cascade" }),
+		uploaderId: text("uploader_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		commentId: text("comment_id").references(() => comments.id, { onDelete: "cascade" }),
+		kind: text("kind", { enum: COMMENT_MEDIA_KINDS }).notNull(),
+		r2Key: text("r2_key").notNull().unique(),
+		contentType: text("content_type").notNull(),
+		bytes: integer("bytes").notNull(),
+		width: integer("width").notNull(),
+		height: integer("height").notNull(),
+		/** Videos only. */
+		durationMs: integer("duration_ms"),
+		createdAt: millis("created_at").notNull(),
+	},
+	(t) => [
+		index("comment_media_item").on(t.itemId),
+		index("comment_media_comment").on(t.commentId, t.createdAt),
+	],
+);
+
 /**
  * A Pro seller's Discord webhook (D19, DISCORD-webhook-url). The token lets anyone post to the
  * seller's channel: never logged, never sent back to a page.

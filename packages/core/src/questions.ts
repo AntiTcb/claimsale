@@ -7,8 +7,27 @@ import { ok, reject, type Rejection, type Result } from "./common.ts";
 
 export const COMMENT_MAX_LENGTH = 1000;
 
+/** What a seller may attach to one answer (D74). */
+export const ANSWER_MAX_PHOTOS = 4;
+export const ANSWER_MAX_VIDEOS = 1;
+export const ANSWER_VIDEO_MAX_SECONDS = 60;
+/** Cloudflare refuses request bodies over 100 MB. */
+export const ANSWER_VIDEO_MAX_BYTES = 90 * 1024 * 1024;
+
+export const ANSWER_MEDIA_KINDS = ["photo", "video"] as const;
+export type AnswerMediaKind = (typeof ANSWER_MEDIA_KINDS)[number];
+
 export type CommentRejection = Rejection<
-	"empty" | "too_long" | "unverified" | "blocked" | "closed" | "not_found" | "rate_limited"
+	| "empty"
+	| "too_long"
+	| "unverified"
+	| "blocked"
+	| "closed"
+	| "not_found"
+	| "rate_limited"
+	| "media_not_allowed"
+	| "too_much_media"
+	| "media_missing"
 >;
 
 /** What the rules need to know about someone who wants to post. */
@@ -42,10 +61,29 @@ export function canComment(
 	return ok(true);
 }
 
-/** Text only, trimmed, 1 to COMMENT_MAX_LENGTH characters. */
-export function validateComment(body: string): Result<string, CommentRejection> {
+/**
+ * Whether an answer may carry these photos and videos.
+ *
+ * @spec QA-media — only the seller's answers, and only so many.
+ */
+export function checkAnswerMedia(
+	kinds: readonly AnswerMediaKind[],
+	by: { readonly isSeller: boolean; readonly kind: "question" | "answer" },
+): Result<true, CommentRejection> {
+	if (kinds.length === 0) return ok(true);
+	if (!by.isSeller || by.kind !== "answer")
+		return reject("media_not_allowed", "Only the seller can add photos or video to an answer");
+	const videos = kinds.filter((k) => k === "video").length;
+	if (videos > ANSWER_MAX_VIDEOS) return reject("too_much_media", "Add one video per answer");
+	if (kinds.length - videos > ANSWER_MAX_PHOTOS)
+		return reject("too_much_media", `Add at most ${ANSWER_MAX_PHOTOS} photos per answer`);
+	return ok(true);
+}
+
+/** Trimmed, 1 to COMMENT_MAX_LENGTH characters; an answer with photos or video needs no text. */
+export function validateComment(body: string, media = 0): Result<string, CommentRejection> {
 	const trimmed = body.trim();
-	if (trimmed === "") return reject("empty", "Write something first");
+	if (trimmed === "" && media === 0) return reject("empty", "Write something first");
 	if (trimmed.length > COMMENT_MAX_LENGTH)
 		return reject("too_long", `Use at most ${COMMENT_MAX_LENGTH} characters`);
 	return ok(trimmed);

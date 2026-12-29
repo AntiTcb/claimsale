@@ -1,5 +1,6 @@
 import {
 	canComment,
+	checkAnswerMedia,
 	commentThreads,
 	hasPaymentHandle,
 	ok,
@@ -10,11 +11,12 @@ import {
 	type Rejection,
 	type Result,
 } from "@claimsale/core";
-import { and, desc, eq, isNull, type Db } from "@claimsale/db";
-import { comments } from "@claimsale/db/messaging";
+import { and, desc, eq, inList, isNull, type Db } from "@claimsale/db";
+import { commentMedia, comments } from "@claimsale/db/messaging";
 import { users } from "@claimsale/db/schema";
 import { uuidv7 } from "uuidv7";
 import type { CommentView, QuestionThread } from "#lib/questions.ts";
+import { mediaByComment, unpostedMedia } from "./answer-media.ts";
 import { isBlocked } from "./messaging.ts";
 import { fileReport } from "./moderation.ts";
 import { consume, type Limit } from "./rate-limit.ts";
@@ -45,6 +47,7 @@ export async function itemQuestions(
 	item: { id: string; sellerId: string },
 	viewer: CommentViewer,
 ): Promise<QuestionThread[]> {
+	const media = await mediaByComment(db, item.id);
 	const rows = await db
 		.select({
 			id: comments.id,
@@ -73,6 +76,7 @@ export async function itemQuestions(
 			mine: shown && mine,
 			canRemove: shown && (mine || viewer.isSeller || viewer.isAdmin),
 			paymentWarning: shown && hasPaymentHandle(c.body),
+			media: shown ? (media.get(c.id) ?? []) : [],
 			createdAt: c.createdAt,
 		};
 	};
@@ -84,6 +88,7 @@ export async function itemQuestions(
  *
  * @spec QA-post
  * @spec QA-threads — an answer always belongs to a question of the same item, never to an answer.
+ * @spec QA-media — `mediaIds` are files the seller uploaded for this item and hasn't posted yet.
  */
 export async function postComment(
 	db: Db,
@@ -96,6 +101,7 @@ export async function postComment(
 	author: { id: string; emailVerified: boolean },
 	body: string,
 	now: Millis,
+	mediaIds: readonly string[] = [],
 ): Promise<Result<{ id: string }, CommentRejection>> {
 	const { item, questionId } = target;
 	const allowed = canComment(
@@ -108,7 +114,17 @@ export async function postComment(
 		questionId === null ? "question" : "answer",
 	);
 	if (!allowed.ok) return allowed;
-	const text = validateComment(body);
+	const wanted = [...new Set(mediaIds)];
+	const media =
+		wanted.length === 0 ? [] : await unpostedMedia(db, { itemId: item.id, uploaderId: author.id }, wanted);
+	const attachable = checkAnswerMedia(
+		media.map((m) => m.kind),
+		{ isSeller: author.id === item.sellerId, kind: questionId === null ? "question" : "answer" },
+	);
+	if (!attachable.ok) return attachable;
+	if (media.length < wanted.length)
+		return reject("media_missing", "A photo or video is no longer there. Add it again.");
+	const text = validateComment(body, media.length);
 	if (!text.ok) return text;
 	if (questionId !== null) {
 		const question = await db
@@ -128,7 +144,7 @@ export async function postComment(
 	if (!(await consume(db, `comment:${author.id}`, COMMENT_LIMIT, now)))
 		return reject("rate_limited", "You've posted a lot. Try again later.");
 	const id = uuidv7();
-	await db.insert(comments).values({
+	const insert = db.insert(comments).values({
 		id,
 		itemId: item.id,
 		userId: author.id,
@@ -136,6 +152,17 @@ export async function postComment(
 		body: text.value,
 		createdAt: now,
 	});
+	if (media.length === 0) await insert;
+	else {
+		const ids = media.map((m) => m.id);
+		await db.batch([
+			insert,
+			db
+				.update(commentMedia)
+				.set({ commentId: id })
+				.where(and(inList(commentMedia.id, ids), isNull(commentMedia.commentId))),
+		]);
+	}
 	return ok({ id });
 }
 

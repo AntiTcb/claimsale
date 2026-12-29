@@ -431,8 +431,8 @@ describe("D1 migrations (expand/contract)", () => {
 			);
 	});
 
-	it("0018_billing only adds tables and indexes (expand step)", () => {
-		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0018_"));
+	it.each(["0018_billing", "0019_answer_media"])("%s only adds tables and indexes (expand step)", (name) => {
+		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith(name));
 		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
 		expect(statements).toHaveLength(4);
 		for (const statement of statements) expect(statement).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) /i);

@@ -78,6 +78,7 @@ async function post(event: RequestEvent, answer: boolean) {
 		user,
 		body,
 		Date.now(),
+		data.getAll("mediaId").filter((id) => typeof id === "string"),
 	);
 	if (!posted.ok) {
 		return fail<QuestionsResult>(posted.error.code === "rate_limited" ? 429 : 400, {

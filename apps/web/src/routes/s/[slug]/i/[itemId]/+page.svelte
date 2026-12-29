@@ -78,6 +78,8 @@
 		</div>
 	</div>
 	<ItemQuestions
+		saleId={data.saleId}
+		itemId={item.id}
 		threads={data.questions}
 		signedIn={data.signedIn}
 		isSeller={data.isSeller}

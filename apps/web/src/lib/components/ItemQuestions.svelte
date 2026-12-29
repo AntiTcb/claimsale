@@ -2,6 +2,7 @@
 	import { enhance } from "$app/forms";
 	import type { CommentView, QuestionsResult, QuestionThread } from "#lib/questions.ts";
 	import { useDates } from "#lib/time-zone.svelte.ts";
+	import AnswerMedia from "./AnswerMedia.svelte";
 	import QuestionForm from "./QuestionForm.svelte";
 	import ReportButton from "./ReportButton.svelte";
 
@@ -11,6 +12,8 @@
 	 * @spec QA-threads — the seller's answers are highlighted.
 	 */
 	interface Props {
+		saleId: string;
+		itemId: string;
 		threads: readonly QuestionThread[];
 		signedIn: boolean;
 		isSeller: boolean;
@@ -23,6 +26,8 @@
 	}
 
 	let {
+		saleId,
+		itemId,
 		threads,
 		signedIn,
 		isSeller,
@@ -55,7 +60,8 @@
 			{/if}
 			· {dates(c.createdAt)}
 		</p>
-		<p class="mt-1 break-words whitespace-pre-line">{c.body}</p>
+		{#if c.body}<p class="mt-1 break-words whitespace-pre-line">{c.body}</p>{/if}
+		<AnswerMedia media={c.media} />
 		{#if c.paymentWarning}
 			<p
 				role="note"
@@ -97,7 +103,8 @@
 >
 	<h2 id="questions-heading" class="text-xl font-semibold">Questions</h2>
 	<p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-		Everyone who can see this sale can read these. Asking doesn't claim the item.
+		{#if !isSeller && canAsk}Need a closer look? Ask the seller for a specific photo or a video.{/if}
+		Everyone who can see this sale can see these. Asking doesn't claim the item.
 	</p>
 
 	{#if canAsk && signedIn}
@@ -135,6 +142,7 @@
 							{#if answering === id}
 								<QuestionForm
 									questionId={id}
+									mediaFor={isSeller ? { saleId, itemId } : undefined}
 									label={isSeller ? "Your answer" : "Your reply"}
 									submit={isSeller ? "Post answer" : "Post reply"}
 									result={resultFor(id)}

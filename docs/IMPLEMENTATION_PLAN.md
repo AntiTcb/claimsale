@@ -294,6 +294,9 @@ Built on `claude/phase-2-e5e4bb`, one commit per feature:
 - **Seller block list** (`/sell/blocks`), **shipping and payment presets**, **duplicate a sale and
   relist unsold items**, **per-item Q&A**, **automatic promotion after the payment deadline** (the
   promoted buyer's invoice follows the auto-send setting, D72).
+- **Photos and video in Q&A answers** (D74): videos stream through the Worker into R2 and aren't
+  re-encoded, so an HEVC clip from an iPhone won't play in every browser; those buyers get a download
+  link. Never tried with a real phone's video.
 - **Discord posts** (Seller Pro, D71): the seller's own webhook, chosen per sale. Never tried against
   a real Discord channel.
 - **Web push** (S14): off until the VAPID keys are set. Never tried on a real device.

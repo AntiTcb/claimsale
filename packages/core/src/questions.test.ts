@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { canComment, COMMENT_MAX_LENGTH, commentThreads, validateComment } from "./questions.ts";
+import {
+	ANSWER_MAX_PHOTOS,
+	canComment,
+	checkAnswerMedia,
+	COMMENT_MAX_LENGTH,
+	commentThreads,
+	validateComment,
+	type AnswerMediaKind,
+} from "./questions.ts";
 
 const visitor = { isSeller: false, emailVerified: true, blocked: false };
 const seller = { isSeller: true, emailVerified: true, blocked: false };
@@ -15,6 +23,8 @@ const comment = (
 	parentId,
 	deletedAt,
 });
+
+const photos = (n: number): AnswerMediaKind[] => Array.from({ length: n }, () => "photo");
 
 describe("who can post", () => {
 	it.each([
@@ -41,6 +51,23 @@ describe("who can post", () => {
 		expect(code(validateComment(" \n "))).toBe("empty");
 		expect(code(validateComment("x".repeat(COMMENT_MAX_LENGTH)))).toBe("ok");
 		expect(code(validateComment("x".repeat(COMMENT_MAX_LENGTH + 1)))).toBe("too_long");
+	});
+});
+
+describe("photos and video", () => {
+	const answer = { isSeller: true, kind: "answer" } as const;
+
+	it("[QA-media] only the seller's answers take them, and only so many", () => {
+		expect(code(checkAnswerMedia([...photos(ANSWER_MAX_PHOTOS), "video"], answer))).toBe("ok");
+		expect(code(checkAnswerMedia(photos(ANSWER_MAX_PHOTOS + 1), answer))).toBe("too_much_media");
+		expect(code(checkAnswerMedia(["video", "video"], answer))).toBe("too_much_media");
+		expect(code(checkAnswerMedia(["photo"], { isSeller: false, kind: "answer" }))).toBe("media_not_allowed");
+		expect(code(checkAnswerMedia(["photo"], { isSeller: true, kind: "question" }))).toBe("media_not_allowed");
+		expect(code(checkAnswerMedia([], { isSeller: false, kind: "question" }))).toBe("ok");
+	});
+
+	it("[QA-media] an answer with a photo needs no text", () => {
+		expect(validateComment(" ", 1)).toEqual({ ok: true, value: "" });
 	});
 });
 

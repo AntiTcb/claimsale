@@ -39,16 +39,25 @@ export function memoryStore(): ImageStore & {
 	const objects = new Map<string, { body: Uint8Array; contentType: string | undefined }>();
 	const store = {
 		objects,
-		put: async (key: string, value: unknown, options?: { httpMetadata?: { contentType?: string } }) => {
-			const body = value instanceof Uint8Array ? value : new Uint8Array(value as ArrayBuffer);
+		put: async (
+			key: string,
+			value: Uint8Array | ArrayBuffer | ReadableStream,
+			options?: { httpMetadata?: { contentType?: string } },
+		) => {
+			// Like R2, nothing is stored when a stream fails part way.
+			const body =
+				value instanceof Uint8Array
+					? value
+					: new Uint8Array(value instanceof ReadableStream ? await new Response(value).arrayBuffer() : value);
 			objects.set(key, { body, contentType: options?.httpMetadata?.contentType });
 			return null;
 		},
-		get: async (key: string) => {
+		get: async (key: string, options?: { range?: { offset: number; length: number } }) => {
 			const object = objects.get(key);
 			if (!object) return null;
+			const { offset = 0, length = object.body.length } = options?.range ?? {};
 			return {
-				body: new Blob([object.body as Uint8Array<ArrayBuffer>]).stream(),
+				body: new Blob([object.body.slice(offset, offset + length)]).stream(),
 				httpMetadata: { contentType: object.contentType },
 			};
 		},
@@ -114,4 +123,65 @@ export function webpBytes(width: number, height: number, options: { exif?: boole
 	const vp8l = chunk("VP8L", bytes([0x2f], le32(bits), [0, 0, 0]));
 	const body = bytes("WEBP", vp8x, options.exif ? exif : [], vp8l);
 	return bytes("RIFF", le32(body.length), body);
+}
+
+// ---------------------------------------------------------------------------
+// Minimal MP4 files, shaped like a phone's: the index (`moov`) after the media data.
+
+const be32 = (n: number) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+const box = (type: string, ...parts: Array<number[] | Uint8Array | string>) => {
+	const body = bytes(...parts);
+	return bytes(be32(body.length + 8), type, body);
+};
+const zeros = (n: number) => new Uint8Array(n);
+
+/** What the media data of `mp4Bytes` holds: the playable samples, then the data track's. */
+export const VIDEO_SAMPLES = "VIDEO-SAMPLES";
+
+export function mp4Bytes(
+	options: {
+		seconds?: number;
+		/** Location boxes in the index, and one at the top level. */
+		gps?: boolean;
+		/** A timed metadata track with GPS samples, as action cameras write. */
+		dataTrack?: boolean;
+		/** Filmed upright: stored lying down with a 90° turn. */
+		portrait?: boolean;
+	} = {},
+): Uint8Array {
+	const ftyp = box("ftyp", "qt  ", be32(0), "qt  ");
+	const mdat = box("mdat", VIDEO_SAMPLES, options.dataTrack ? GPS_MARKER : "");
+	const samplesAt = ftyp.length + 8;
+	const matrix = options.portrait
+		? [0, 0x10000, 0, -0x10000, 0, 0, 0, 0, 0x40000000]
+		: [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000];
+	const track = (handler: string, at: number, sizes: number[]) =>
+		box(
+			"trak",
+			box("tkhd", zeros(40), matrix.flatMap(be32), be32(1920 << 16), be32(1080 << 16)),
+			box(
+				"mdia",
+				box("mdhd", zeros(24)),
+				box("hdlr", zeros(8), handler, zeros(12)),
+				box(
+					"minf",
+					box(
+						"stbl",
+						box("stsz", zeros(8), be32(sizes.length), sizes.flatMap(be32)),
+						box("stsc", zeros(4), be32(1), be32(1), be32(sizes.length), be32(1)),
+						box("stco", zeros(4), be32(1), be32(at)),
+					),
+				),
+			),
+			options.gps ? box("udta", GPS_MARKER) : [],
+		);
+	const moov = box(
+		"moov",
+		box("mvhd", zeros(12), be32(600), be32((options.seconds ?? 5) * 600), zeros(80)),
+		track("vide", samplesAt, [VIDEO_SAMPLES.length]),
+		options.dataTrack ? track("meta", samplesAt + VIDEO_SAMPLES.length, [4, GPS_MARKER.length - 4]) : [],
+		options.gps ? box("udta", box("cxyz", GPS_MARKER)) : [],
+		options.gps ? box("meta", GPS_MARKER) : [],
+	);
+	return bytes(ftyp, mdat, options.gps ? box("uuid", GPS_MARKER) : [], moov);
 }

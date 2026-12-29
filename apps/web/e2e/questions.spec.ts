@@ -1,6 +1,7 @@
+import { fileURLToPath } from "node:url";
 import { linkFromEmail, newIdentity, signUp, waitForWelcome } from "./auth-helpers.ts";
 import { expect, test } from "./fixtures.ts";
-import { publicSaleWithItem, signedUpSeller } from "./sell-helpers.ts";
+import { photo, publicSaleWithItem, signedUpSeller } from "./sell-helpers.ts";
 
 test.describe("item questions", () => {
 	test("a buyer asks about an item, the seller answers from the notification, and the buyer hears back", async ({
@@ -38,6 +39,12 @@ test.describe("item questions", () => {
 		await page.waitForLoadState("networkidle");
 		await page.getByRole("button", { name: `Answer to @${who.handle}` }).click();
 		await page.getByLabel("Your answer").fill("None, pack fresh.");
+		// A photo and a video of the back (QA-media); the clip has a location in its metadata.
+		await page
+			.getByLabel("Photos or video")
+			.setInputFiles([fileURLToPath(new URL("answer-clip.mp4", import.meta.url))]);
+		await page.getByLabel("Photos or video").setInputFiles([await photo(page, "#336699")]);
+		await expect(page.getByText("2 ready to post")).toBeAttached();
 		await page.getByRole("button", { name: "Post answer" }).click();
 		await expect(page.getByTestId("answer")).toContainText("None, pack fresh.");
 		await expectAccessible();
@@ -47,6 +54,20 @@ test.describe("item questions", () => {
 		await buyer.goto(itemPath);
 		await buyer.waitForLoadState("networkidle");
 		await expect(buyer.getByTestId("answer")).toContainText(`@${seller.handle} Seller`);
+		await expect(buyer.getByRole("img", { name: "Photo 1 of 1 from the seller" })).toBeVisible();
+		const video = buyer.getByLabel("Video from the seller");
+		const url = (await video.getAttribute("src"))!.replace(/#.*/, "");
+		const part = await buyer.request.get(url, { headers: { range: "bytes=0-99" } });
+		expect(part.status()).toBe(206);
+		expect((await part.body()).length).toBe(100);
+		const whole = (await (await buyer.request.get(url)).body()).toString("latin1");
+		expect(whole).not.toContain("47.6062");
+		// WebKit on Linux and Windows can't decode every codec, so only Chromium has to play it.
+		if (browser.browserType().name() === "chromium") {
+			await expect
+				.poll(() => video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight, v.readyState > 1]))
+				.toEqual([360, 640, true]);
+		}
 		await buyer.getByRole("button", { name: "Remove what you wrote" }).click();
 		await expect(buyer.getByText("This question was removed.")).toBeVisible();
 		await context.close();

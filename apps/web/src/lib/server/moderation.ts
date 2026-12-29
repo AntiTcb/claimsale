@@ -10,7 +10,7 @@ import {
 } from "@claimsale/core";
 import { billingSubscriptions } from "@claimsale/db/billing";
 import { and, asc, eq, inList, isNull, or, sql, type Db } from "@claimsale/db";
-import { comments, messages } from "@claimsale/db/messaging";
+import { commentMedia, comments, messages } from "@claimsale/db/messaging";
 import { accountFlags } from "@claimsale/db/photos";
 import {
 	auditLog,
@@ -28,6 +28,8 @@ import {
 } from "@claimsale/db/schema";
 import { uuidv7 } from "uuidv7";
 import type { ReportReason, ReportTarget } from "#lib/report-reasons.ts";
+import type { AnswerMediaView } from "#lib/questions.ts";
+import { groupMedia } from "./answer-media.ts";
 import { buyerSummaries } from "./control-room.ts";
 import { consume, type Limit } from "./rate-limit.ts";
 
@@ -385,6 +387,8 @@ export interface OpenReport {
 	/** A reported message's or comment's text and author, for the admin only (MSG-report, QA-report). */
 	readonly messageBody: string | null;
 	readonly messageSenderId: string | null;
+	/** The photos and videos of a reported answer, also once it is removed (QA-media-access). */
+	readonly media: readonly AnswerMediaView[];
 	/** A reported comment that is still shown: the admin can remove it. */
 	readonly removableComment: boolean;
 }
@@ -413,7 +417,29 @@ export async function openReports(db: Db, limit = 100): Promise<OpenReport[]> {
 		.orderBy(asc(reports.createdAt), asc(reports.id))
 		.limit(limit)
 		.all();
-	return rows.map(({ commentShown, ...row }) => ({ ...row, removableComment: commentShown === 1 }));
+	const media = groupMedia(
+		await db
+			.selectDistinct({
+				id: commentMedia.id,
+				commentId: commentMedia.commentId,
+				kind: commentMedia.kind,
+				width: commentMedia.width,
+				height: commentMedia.height,
+			})
+			.from(commentMedia)
+			.innerJoin(
+				reports,
+				and(eq(reports.targetKind, "comment"), eq(reports.targetId, commentMedia.commentId)),
+			)
+			.where(eq(reports.status, "open"))
+			.orderBy(asc(commentMedia.id))
+			.all(),
+	);
+	return rows.map(({ commentShown, ...row }) => ({
+		...row,
+		media: row.targetKind === "comment" ? (media.get(row.targetId) ?? []) : [],
+		removableComment: commentShown === 1,
+	}));
 }
 
 /** @spec ADMIN-report-queue — the admin resolves or dismisses a report with a note. */

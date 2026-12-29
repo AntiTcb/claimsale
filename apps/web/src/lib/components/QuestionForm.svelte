@@ -3,21 +3,26 @@
 	import { untrack } from "svelte";
 	import { enhance } from "$app/forms";
 	import type { QuestionsResult } from "#lib/questions.ts";
+	import AnswerMediaPicker from "./AnswerMediaPicker.svelte";
 	import SubmitButton from "./SubmitButton.svelte";
 
 	/** Asks a question, or answers one when `questionId` is given (QA-post). */
 	interface Props {
 		questionId?: string;
+		/** Set for the seller's answer: photos and video can be added, uploaded for this item (QA-media). */
+		mediaFor?: { saleId: string; itemId: string } | undefined;
 		label: string;
 		submit: string;
 		result?: QuestionsResult | null;
 		onposted?: () => void;
 	}
 
-	let { questionId, label, submit, result = null, onposted }: Props = $props();
+	let { questionId, mediaFor, label, submit, result = null, onposted }: Props = $props();
 	// What was typed comes back when posting failed without JavaScript.
 	let body = $state(untrack(() => result?.body ?? ""));
 	let sending = $state(false);
+	let uploading = $state(false);
+	let files = $state(0);
 </script>
 
 <form
@@ -42,7 +47,7 @@
 		<textarea
 			name="body"
 			rows={questionId ? 2 : 3}
-			required
+			required={files === 0}
 			maxlength={COMMENT_MAX_LENGTH}
 			bind:value={body}
 			class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950"
@@ -54,10 +59,16 @@
 			read this.
 		</p>
 	{/if}
+	{#if mediaFor}
+		<AnswerMediaPicker {...mediaFor} bind:uploading bind:count={files} />
+	{/if}
 	{#if result?.questionError}
 		<p role="alert" class="text-sm text-red-700 dark:text-red-400">{result.questionError}</p>
 	{/if}
-	<SubmitButton pending={sending} pendingLabel="Posting…" variant={questionId ? "secondary" : "primary"}
-		>{submit}</SubmitButton
+	<SubmitButton
+		pending={sending}
+		disabled={uploading}
+		pendingLabel="Posting…"
+		variant={questionId ? "secondary" : "primary"}>{submit}</SubmitButton
 	>
 </form>
