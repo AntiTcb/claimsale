@@ -10,7 +10,19 @@ export default defineConfig({
 	test: {
 		projects: [
 			"packages/*",
-			{ test: { name: "scripts", root: "./scripts", include: ["*.test.ts"], environment: "node" } },
+			{
+				test: {
+					name: "scripts",
+					root: "./scripts",
+					include: ["*.test.ts"],
+					environment: "node",
+					// These tests run the real scripts, and one bash script can start dozens of processes.
+					// Starting a process is slow on Windows, and several times slower while the other
+					// projects keep every core busy, so the 5 s default (10 s for hooks) is too tight.
+					testTimeout: 30_000,
+					hookTimeout: 30_000,
+				},
+			},
 			{
 				extends: "./apps/web/vite.config.ts",
 				test: {
