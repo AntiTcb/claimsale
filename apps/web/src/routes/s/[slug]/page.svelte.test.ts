@@ -31,6 +31,7 @@ function props(sale: LiveSale): Props {
 		user: null,
 		theme: "light" as const,
 		unreadNotifications: 0,
+		proPayment: null,
 		header: {
 			title: "Weekend singles",
 			slug: "weekend",

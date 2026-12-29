@@ -431,6 +431,16 @@ describe("D1 migrations (expand/contract)", () => {
 			);
 	});
 
+	it("0020_feedback_adjustments only adds a table, its indexes and a nullable column (expand step)", () => {
+		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith("0020_"));
+		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
+		expect(statements).toHaveLength(4);
+		for (const statement of statements)
+			expect(statement).toMatch(
+				/^(CREATE (UNIQUE )?(TABLE|INDEX) |ALTER TABLE `invoices` ADD `adjustment_reason` text;?$)/i,
+			);
+	});
+
 	it.each(["0018_billing", "0019_answer_media"])("%s only adds tables and indexes (expand step)", (name) => {
 		const migration = env.TEST_MIGRATIONS.find((x) => x.name.startsWith(name));
 		const statements = migration!.queries.map((q) => q.replace(/^--.*$/gm, "").trim()).filter(Boolean);
