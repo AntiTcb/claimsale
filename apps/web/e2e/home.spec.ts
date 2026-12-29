@@ -42,7 +42,7 @@ const background = (locator: Locator) => locator.evaluate((el) => getComputedSty
 // The header, page and main button of each palette in app.css.
 const PALETTES = {
 	light: { page: "rgb(255, 255, 255)", header: "rgb(242, 247, 254)", button: "rgb(0, 105, 255)" },
-	dark: { page: "rgb(40, 42, 54)", header: "rgb(35, 37, 48)", button: "rgb(255, 121, 198)" },
+	dark: { page: "rgb(32, 32, 32)", header: "rgb(28, 28, 28)", button: "rgb(28, 78, 128)" },
 };
 for (const [system, chosen, expected] of [
 	["light", null, "light"],

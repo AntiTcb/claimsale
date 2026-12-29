@@ -56,10 +56,8 @@ describe("ProPlans", () => {
 		const plans = [...PLANS, { id: "bundle" as const, month: 1000, year: 9600 }];
 		const { container } = await render(ProPlans, { current: null, tiers: FREE, plans });
 		const panel = container.querySelector('section[data-theme="dark"]')!;
-		expect(getComputedStyle(panel).backgroundColor).toBe("rgb(31, 32, 42)");
-		expect(getComputedStyle(page.getByText("Best value").element()).backgroundColor).toBe(
-			"rgb(255, 121, 198)",
-		);
+		expect(getComputedStyle(panel).backgroundColor).toBe("rgb(24, 24, 24)");
+		expect(getComputedStyle(page.getByText("Best value").element()).backgroundColor).toBe("rgb(28, 78, 128)");
 		delete document.documentElement.dataset["theme"];
 	});
 
