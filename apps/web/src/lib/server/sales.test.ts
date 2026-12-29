@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import { addUser } from "../../../test/fixtures.ts";
 import { DEFAULT_TERMS, readTerms, type SaleDetails } from "#lib/listing-input.ts";
+import { addItem } from "./items.ts";
 import {
 	countActiveSales,
 	createDraft,
@@ -66,6 +67,38 @@ describe("sales repository", () => {
 		]);
 		expect(await listSellerSales(db, "pro")).toEqual([]);
 		expect(await findSellerSale(db, "pro", sale.id)).toBeUndefined();
+	});
+
+	it("counts each listed sale's own items", async () => {
+		const one = await draft();
+		const two = await draft();
+		const none = await draft();
+		for (const saleId of [one.id, two.id, two.id]) {
+			const added = await addItem(
+				db,
+				free,
+				saleId,
+				{
+					title: "Dark Magician",
+					priceCents: 100,
+					quantity: 1,
+					gameId: "yugioh",
+					kind: "single",
+					condition: null,
+					attributes: {},
+				},
+				1,
+			);
+			if (!added.ok) throw new Error(added.error.message);
+		}
+		const counts = new Map((await listSellerSales(db, "seller")).map((s) => [s.id, s.itemCount]));
+		expect(counts).toEqual(
+			new Map([
+				[one.id, 1],
+				[two.id, 2],
+				[none.id, 0],
+			]),
+		);
 	});
 
 	it("[SM-2-private-pro] refuses a private sale for a free seller, and allows it for Pro", async () => {
