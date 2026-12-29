@@ -26,11 +26,7 @@
 		{/if}
 		<form method="POST" class="mt-6 flex flex-col gap-4">
 			<TextField label="Email" name="email" type="email" autocomplete="email" required value={form?.email} />
-			<button
-				type="submit"
-				class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
-				>Send the link</button
-			>
+			<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand">Send the link</button>
 		</form>
 	{/if}
 </section>

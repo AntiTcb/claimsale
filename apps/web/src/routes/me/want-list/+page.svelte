@@ -119,7 +119,7 @@
 					</label>
 					<button
 						type="submit"
-						class="col-span-2 justify-self-start rounded-md bg-zinc-900 px-3 py-1.5 text-white dark:bg-zinc-100 dark:text-zinc-900"
+						class="col-span-2 justify-self-start rounded-md bg-brand px-3 py-1.5 text-on-brand"
 						>Add to want list<span class="sr-only"> ({hit.name}, {hit.setName})</span></button
 					>
 				</form>

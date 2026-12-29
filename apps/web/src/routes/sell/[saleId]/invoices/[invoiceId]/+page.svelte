@@ -17,7 +17,7 @@
 	const message = $derived(form && "message" in form ? form.message : null);
 	const fieldClass =
 		"rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
-	const button = "rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900";
+	const button = "rounded-md bg-brand px-4 py-2 text-on-brand";
 	const secondary = "rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700";
 </script>
 

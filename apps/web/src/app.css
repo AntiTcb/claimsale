@@ -1,33 +1,37 @@
 @import "tailwindcss";
 
 /*
- * The site's colours. Tailwind's zinc greys are tinted indigo here for light mode, so every
- * neutral border, panel, button and text colour picks it up; dark mode swaps in plain greys on
- * black (below), with deep purple only as the accent. Lightness stays close to Tailwind's own values,
- * which is what keeps text readable (home.spec.ts runs axe in both themes). The page and the
- * header have their own backgrounds, apart from each other and from panels (zinc-100, zinc-900).
+ * The site's colours: daisyUI's "winter" theme in light mode and "dracula" in dark mode (the
+ * palettes only, not the library). Tailwind's zinc scale carries each theme's neutrals, so every
+ * border, panel and text colour picks them up; the steps in between are ours. The named tokens
+ * change with the theme by themselves and need no `dark:` variant:
+ *   page, header        the two site backgrounds
+ *   brand, on-brand     main buttons and selected options, and the text on them
+ *   brand-ink           brand as text, dark enough for the header
+ *   secondary, accent   the current tab; unread dots and the progress bar
+ * home.spec.ts runs axe in both themes.
  */
 @theme {
-	--color-zinc-50: oklch(0.966 0.014 285);
-	--color-zinc-100: oklch(0.95 0.022 285);
-	--color-zinc-200: oklch(0.9 0.032 285);
-	--color-zinc-300: oklch(0.85 0.04 285);
-	--color-zinc-400: oklch(0.72 0.05 285);
-	--color-zinc-500: oklch(0.53 0.065 285);
-	--color-zinc-600: oklch(0.44 0.07 285);
-	--color-zinc-700: oklch(0.38 0.08 285);
-	--color-zinc-800: oklch(0.3 0.075 285);
-	--color-zinc-900: oklch(0.235 0.07 285);
-	--color-zinc-950: oklch(0.15 0.04 285);
+	--color-zinc-50: #f8faff;
+	--color-zinc-100: #f2f7fe;
+	--color-zinc-200: #e3e9f4;
+	--color-zinc-300: #cbd5e6;
+	--color-zinc-400: #93a1b8;
+	--color-zinc-500: #5f6f89;
+	--color-zinc-600: #53637c;
+	--color-zinc-700: #465872;
+	--color-zinc-800: #405370;
+	--color-zinc-900: #394e6a;
+	--color-zinc-950: #1f2d42;
 
-	--color-page: oklch(0.984 0.009 285);
-	--color-page-dark: oklch(0.12 0 0);
-	--color-header: oklch(0.93 0.042 285);
-	--color-header-dark: oklch(0.2 0 0);
-	--color-brand: oklch(0.45 0.2 280);
-	/* The accent as text (the logo) has to stay readable on the header; as a fill it goes deeper. */
-	--color-brand-dark: oklch(0.65 0.21 295);
-	--color-brand-fill-dark: oklch(0.52 0.23 295);
+	--color-page: #ffffff;
+	--color-header: #f2f7fe;
+	--color-brand: #0069ff;
+	--color-brand-hover: #0057d6;
+	--color-on-brand: #ffffff;
+	--color-brand-ink: #005ce0;
+	--color-secondary: #463aa2;
+	--color-accent: #c148ac;
 }
 
 /*
@@ -73,22 +77,33 @@
 :root {
 	color-scheme: light dark;
 	/* Also behind the page, where a phone lets you scroll past its ends. */
-	@apply bg-page dark:bg-page-dark;
+	@apply bg-page;
 	accent-color: var(--color-brand);
-
+}
+/* On <html>, and on any panel that is always dark (data-theme="dark"). */
+:root,
+[data-theme="dark"] {
 	@variant dark {
-		--color-zinc-50: oklch(0.985 0 0);
-		--color-zinc-100: oklch(0.96 0 0);
-		--color-zinc-200: oklch(0.92 0 0);
-		--color-zinc-300: oklch(0.87 0 0);
-		--color-zinc-400: oklch(0.72 0 0);
-		--color-zinc-500: oklch(0.56 0 0);
-		--color-zinc-600: oklch(0.44 0 0);
-		--color-zinc-700: oklch(0.37 0 0);
-		--color-zinc-800: oklch(0.28 0 0);
-		--color-zinc-900: oklch(0.215 0 0);
-		--color-zinc-950: oklch(0.155 0 0);
-		accent-color: var(--color-brand-fill-dark);
+		--color-zinc-50: #fbfbf8;
+		--color-zinc-100: #f8f8f3;
+		--color-zinc-200: #e4e6ee;
+		--color-zinc-300: #cdd1e0;
+		--color-zinc-400: #b0b6cd;
+		--color-zinc-500: #8b91aa;
+		--color-zinc-600: #656a85;
+		--color-zinc-700: #4d5168;
+		--color-zinc-800: #3a3d4e;
+		--color-zinc-900: #232530;
+		--color-zinc-950: #1f202a;
+
+		--color-page: #282a36;
+		--color-header: #232530;
+		--color-brand: #ff79c6;
+		--color-brand-hover: #ff9bd4;
+		--color-on-brand: #16050e;
+		--color-brand-ink: #ff79c6;
+		--color-secondary: #bd93f9;
+		--color-accent: #ffb86c;
 	}
 }
 :root[data-theme="light"] {

@@ -100,7 +100,7 @@
 	<button
 		type="submit"
 		disabled={disabled || preparing || pending}
-		class="self-start rounded-md bg-zinc-900 px-3 py-1.5 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+		class="self-start rounded-md bg-brand px-3 py-1.5 text-on-brand disabled:opacity-50"
 		>{preparing ? "Preparing photos…" : pending ? "Sending…" : "Send"}</button
 	>
 </form>

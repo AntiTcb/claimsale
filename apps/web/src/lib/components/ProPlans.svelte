@@ -99,7 +99,7 @@
 				? "hidden group-has-[.pay-year:checked]/plans:block"
 				: "group-has-[.pay-year:checked]/plans:hidden";
 	const solid =
-		"block w-full cursor-pointer rounded-lg bg-zinc-900 px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+		"block w-full cursor-pointer rounded-lg bg-brand px-4 py-3 text-center font-semibold text-on-brand transition-colors hover:bg-brand-hover";
 	const quiet =
 		"block w-full cursor-pointer rounded-lg border border-zinc-300 px-4 py-3 text-center font-semibold transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
 	const muted = "text-zinc-600 dark:text-zinc-400";
@@ -297,8 +297,7 @@
 							<div class="flex items-center justify-between gap-2">
 								<h2 id="plan-{plan.id}" class="text-xl font-semibold">{copy.name}</h2>
 								{#if top}
-									<span
-										class="rounded-full bg-zinc-900 px-3 py-1 text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900"
+									<span class="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-on-brand"
 										>Best value</span
 									>
 								{/if}

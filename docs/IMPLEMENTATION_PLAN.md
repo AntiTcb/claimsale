@@ -304,8 +304,8 @@ The parts WS-J left out, plus two bugs seen on staging. Migration `0020_feedback
 - **Feedback** (`REP-feedback`): the `feedback` table (D1 only, written by the web Worker), a
   form on both sides' completed invoices, and the profile's totals and newest 20. Each links to
   its sale if that is public or the viewer took part in it.
-- **Colour** (S11): light mode's neutral palette is tinted indigo; dark mode is grey on black with a deep
-  purple accent. The page and header have their own background colours (`apps/web/src/app.css`).
+- **Colour** (S11): light mode uses daisyUI's winter palette and dark mode its dracula palette
+  (colours only, not the library). The page and header have their own background colours (`apps/web/src/app.css`).
 - **Fixes:** the sale page's header follows go-live and close without a reload; the staging seed
   keeps one open sale per slot, so its next run closes the duplicates.
 

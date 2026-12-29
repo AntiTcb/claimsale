@@ -33,10 +33,7 @@
 			value={form?.action === "password" ? form.email : ""}
 		/>
 		<TextField label="Password" name="password" type="password" autocomplete="current-password" required />
-		<button
-			type="submit"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">Sign in</button
-		>
+		<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand">Sign in</button>
 		<a href="/forgot-password" class="text-sm underline">Forgot your password?</a>
 	</form>
 

@@ -21,8 +21,5 @@
 		class="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
 	/>
 	{#if game}<input type="hidden" name="game" value={game} />{/if}
-	<button
-		type="submit"
-		class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">Search</button
-	>
+	<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand">Search</button>
 </form>

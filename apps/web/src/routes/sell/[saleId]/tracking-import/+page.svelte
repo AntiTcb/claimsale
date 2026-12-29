@@ -165,7 +165,7 @@
 		<div class="mt-4 flex items-center gap-3">
 			<button
 				type="button"
-				class="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+				class="rounded-md bg-brand px-4 py-2 text-on-brand disabled:opacity-50"
 				disabled={busy || ready.length === 0}
 				onclick={apply}>Apply {ready.length} {ready.length === 1 ? "row" : "rows"}</button
 			>

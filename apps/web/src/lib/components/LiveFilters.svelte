@@ -36,7 +36,7 @@
 		<legend class="mb-1 text-sm font-medium">Show</legend>
 		{#each STATUSES.filter(([value]) => value !== "mine" || showMine) as [value, label] (value)}
 			<label
-				class="cursor-pointer rounded-full border border-zinc-300 px-3 py-1 text-sm has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-900 has-[:checked]:text-white has-[:focus-visible]:outline-2 dark:border-zinc-700 dark:has-[:checked]:border-zinc-100 dark:has-[:checked]:bg-zinc-100 dark:has-[:checked]:text-zinc-900"
+				class="cursor-pointer rounded-full border border-zinc-300 px-3 py-1 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-on-brand has-[:focus-visible]:outline-2 dark:border-zinc-700"
 			>
 				<input
 					type="radio"

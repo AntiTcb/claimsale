@@ -33,8 +33,7 @@
 					<button type="submit" class="w-full text-left">
 						<span class="flex items-start gap-2">
 							{#if !item.read}
-								<span class="mt-2 size-2 shrink-0 rounded-full bg-brand dark:bg-brand-dark" aria-hidden="true"
-								></span>
+								<span class="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>
 								<span class="sr-only">Unread:</span>
 							{/if}
 							<span class="min-w-0">

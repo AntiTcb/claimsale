@@ -32,7 +32,7 @@
 		<span
 			data-testid="unread-count"
 			aria-hidden="true"
-			class="absolute -top-1 -right-1 min-w-[1.125rem] rounded-full bg-red-700 px-1 text-center text-[11px] leading-[1.125rem] font-semibold text-white ring-2 ring-header dark:ring-header-dark"
+			class="absolute -top-1 -right-1 min-w-[1.125rem] rounded-full bg-red-700 px-1 text-center text-[11px] leading-[1.125rem] font-semibold text-white ring-2 ring-header"
 			>{shown}</span
 		>
 	{/if}

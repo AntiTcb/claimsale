@@ -45,7 +45,7 @@
 	<div class="mt-6 flex flex-wrap gap-3">
 		<button
 			type="button"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+			class="rounded-md bg-brand px-4 py-2 text-on-brand disabled:opacity-60"
 			disabled={running || !hydrated}
 			onclick={() => run(false)}
 		>

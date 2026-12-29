@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 test("home page introduces ClaimSale @critical", async ({ page, expectAccessible }) => {
@@ -36,27 +37,32 @@ for (const colorScheme of ["light", "dark"] as const) {
 	});
 }
 
-for (const [colorScheme, theme] of [
-	["dark", null],
-	["light", "dark"],
+const background = (locator: Locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+// The header, page and main button of each palette in app.css.
+const PALETTES = {
+	light: { page: "rgb(255, 255, 255)", header: "rgb(242, 247, 254)", button: "rgb(0, 105, 255)" },
+	dark: { page: "rgb(40, 42, 54)", header: "rgb(35, 37, 48)", button: "rgb(255, 121, 198)" },
+};
+for (const [system, chosen, expected] of [
+	["light", null, "light"],
+	["dark", null, "dark"],
+	["light", "dark", "dark"],
+	["dark", "light", "light"],
 ] as const) {
-	test(`dark mode is plain grey on black (system ${colorScheme}, theme ${theme ?? "not chosen"})`, async ({
+	test(`the ${expected} palette applies (system ${system}, ${chosen ?? "no theme"} chosen)`, async ({
 		page,
 		context,
 		baseURL,
 	}) => {
-		await page.emulateMedia({ colorScheme });
-		if (theme) await context.addCookies([{ name: "theme", value: theme, url: baseURL! }]);
+		await page.emulateMedia({ colorScheme: system });
+		if (chosen) await context.addCookies([{ name: "theme", value: chosen, url: baseURL! }]);
 		await page.goto("/");
-		// Colours come back as oklch(lightness chroma hue): no chroma is a plain grey.
-		const chroma = (selector: string, property: "backgroundColor" | "color") =>
-			page
-				.locator(selector)
-				.first()
-				.evaluate((el, p) => Number(getComputedStyle(el)[p].match(/^oklch\(\S+ (\S+)/)?.[1]), property);
-		expect(await chroma("html", "backgroundColor")).toBe(0);
-		expect(await chroma("body > div > div > header", "backgroundColor")).toBe(0);
-		expect(await chroma("body > div > div", "color")).toBe(0);
-		expect(await chroma("header a", "color")).toBeGreaterThan(0.15);
+		const header = page.locator("body > div > div > header");
+		expect({
+			page: await background(page.locator("html")),
+			header: await background(header),
+			button: await background(header.getByRole("link", { name: "Create account" })),
+		}).toEqual(PALETTES[expected]);
 	});
 }

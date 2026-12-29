@@ -26,7 +26,7 @@
 				<button
 					type="button"
 					class="rounded border px-1.5 py-0.5 text-xs disabled:opacity-50 {isDefault
-						? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+						? 'border-brand bg-brand text-on-brand'
 						: 'border-zinc-400'}"
 					aria-label="Set the price{of} to {preset.percent}% of market, {formatCents(
 						preset.priceCents,

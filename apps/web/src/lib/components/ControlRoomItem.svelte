@@ -157,9 +157,7 @@
 							<form method="POST" action="?/award" use:enhance>
 								<input type="hidden" name="itemId" value={item.id} />
 								<input type="hidden" name="entryId" value={entry.id} />
-								<button
-									type="submit"
-									class="rounded-md bg-zinc-900 px-2 py-1 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
+								<button type="submit" class="rounded-md bg-brand px-2 py-1 text-sm text-on-brand"
 									>Award <span class="sr-only">{who(entry)}</span></button
 								>
 							</form>

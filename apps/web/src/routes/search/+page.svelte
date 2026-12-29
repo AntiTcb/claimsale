@@ -28,10 +28,7 @@
 				<option value={game.slug} selected={data.gameId === game.slug}>{game.name}</option>
 			{/each}
 		</select>
-		<button
-			type="submit"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">Search</button
-		>
+		<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand">Search</button>
 	</form>
 
 	{#if r.terms.length === 0}

@@ -305,7 +305,7 @@
 			</label>
 			<button
 				type="submit"
-				class="self-end rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+				class="self-end rounded-md bg-brand px-4 py-2 text-on-brand disabled:opacity-50"
 				disabled={atCap}>Add item</button
 			>
 			{#if Object.keys(addErrors).length > 0}
@@ -605,9 +605,7 @@
 	{/if}
 
 	<p class="mt-8">
-		<a
-			href="/sell/{data.sale.id}"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
+		<a href="/sell/{data.sale.id}" class="rounded-md bg-brand px-4 py-2 text-on-brand"
 			>{data.sale.status === "draft" ? "Next: schedule the sale" : "Back to overview"}</a
 		>
 	</p>

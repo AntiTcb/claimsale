@@ -69,9 +69,6 @@
 				<p class="text-sm text-red-700 dark:text-red-400">{form.errors.age}</p>
 			{/if}
 		</fieldset>
-		<button
-			type="submit"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">Continue</button
-		>
+		<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand">Continue</button>
 	</form>
 </section>

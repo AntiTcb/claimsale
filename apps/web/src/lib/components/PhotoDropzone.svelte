@@ -148,7 +148,7 @@
 			{#if !disabled}
 				<button
 					type="button"
-					class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-zinc-900 text-xs text-white dark:bg-zinc-100 dark:text-zinc-900"
+					class="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-brand text-xs text-on-brand"
 					aria-label="Remove photo {index + 1} of {itemTitle}"
 					disabled={busy}
 					onclick={() => removePhoto(photo, index)}>×</button

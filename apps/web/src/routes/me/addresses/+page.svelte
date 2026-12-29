@@ -122,10 +122,6 @@
 			><input type="checkbox" name="isDefault" /> Make this my default address</label
 		>
 		<p class="text-sm text-zinc-600 dark:text-zinc-400">US addresses only for now.</p>
-		<button
-			type="submit"
-			class="self-start rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
-			>Save address</button
-		>
+		<button type="submit" class="self-start rounded-md bg-brand px-4 py-2 text-on-brand">Save address</button>
 	</form>
 </section>

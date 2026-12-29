@@ -100,11 +100,7 @@
 				>
 			</fieldset>
 			<div class="flex items-center gap-3">
-				<button
-					type="submit"
-					class="rounded-md bg-zinc-900 px-3 py-1.5 text-white dark:bg-zinc-100 dark:text-zinc-900"
-					>Apply</button
-				>
+				<button type="submit" class="rounded-md bg-brand px-3 py-1.5 text-on-brand">Apply</button>
 				<a href="/g/{data.game.slug}" class="underline">Clear</a>
 			</div>
 		</form>

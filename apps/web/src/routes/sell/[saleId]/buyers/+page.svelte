@@ -40,9 +40,7 @@
 		</form>
 	{:else if closed && drafts > 0}
 		<form method="POST" action="?/sendAll" use:enhance class="mt-4 flex flex-wrap items-center gap-3">
-			<button
-				type="submit"
-				class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
+			<button type="submit" class="rounded-md bg-brand px-4 py-2 text-on-brand"
 				>Send all {drafts} {drafts === 1 ? "invoice" : "invoices"}</button
 			>
 			<span class="text-sm text-zinc-600 dark:text-zinc-400">Buyers get a payment deadline from now.</span>

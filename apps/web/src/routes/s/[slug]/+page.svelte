@@ -133,11 +133,7 @@
 					</p>{/if}
 				<form method="POST" action="?/unlock" class="mt-4 flex flex-col gap-3">
 					<TextField label="Sale password" name="password" type="password" autocomplete="off" required />
-					<button
-						type="submit"
-						class="self-start rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
-						>Unlock</button
-					>
+					<button type="submit" class="self-start rounded-md bg-brand px-4 py-2 text-on-brand">Unlock</button>
 				</form>
 			{/if}
 			{#if data.locked.allowlistEnabled}

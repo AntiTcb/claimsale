@@ -26,8 +26,7 @@
 	}: Props = $props();
 
 	const styles = {
-		primary:
-			"bg-zinc-900 text-white hover:bg-zinc-700 disabled:hover:bg-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300 dark:disabled:hover:bg-zinc-100",
+		primary: "bg-brand text-on-brand hover:bg-brand-hover disabled:hover:bg-brand",
 		secondary:
 			"border border-zinc-300 hover:bg-zinc-100 disabled:hover:bg-transparent dark:border-zinc-700 dark:hover:bg-zinc-800",
 	};
