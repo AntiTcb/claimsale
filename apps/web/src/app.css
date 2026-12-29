@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /*
- * The site's colours. Tailwind's zinc greys are tinted indigo here, so every neutral border,
- * panel, button and text colour picks it up. Lightness stays close to Tailwind's own values,
+ * The site's colours. Tailwind's zinc greys are tinted indigo here for light mode, so every
+ * neutral border, panel, button and text colour picks it up; dark mode swaps in plain greys on
+ * black (below), with deep purple only as the accent. Lightness stays close to Tailwind's own values,
  * which is what keeps text readable (home.spec.ts runs axe in both themes). The page and the
  * header have their own backgrounds, apart from each other and from panels (zinc-100, zinc-900).
  */
@@ -20,11 +21,13 @@
 	--color-zinc-950: oklch(0.15 0.04 285);
 
 	--color-page: oklch(0.984 0.009 285);
-	--color-page-dark: oklch(0.175 0.04 285);
+	--color-page-dark: oklch(0.12 0 0);
 	--color-header: oklch(0.93 0.042 285);
-	--color-header-dark: oklch(0.265 0.085 285);
+	--color-header-dark: oklch(0.2 0 0);
 	--color-brand: oklch(0.45 0.2 280);
-	--color-brand-dark: oklch(0.82 0.1 285);
+	/* The accent as text (the logo) has to stay readable on the header; as a fill it goes deeper. */
+	--color-brand-dark: oklch(0.65 0.21 295);
+	--color-brand-fill-dark: oklch(0.52 0.23 295);
 }
 
 /*
@@ -71,6 +74,22 @@
 	color-scheme: light dark;
 	/* Also behind the page, where a phone lets you scroll past its ends. */
 	@apply bg-page dark:bg-page-dark;
+	accent-color: var(--color-brand);
+
+	@variant dark {
+		--color-zinc-50: oklch(0.985 0 0);
+		--color-zinc-100: oklch(0.96 0 0);
+		--color-zinc-200: oklch(0.92 0 0);
+		--color-zinc-300: oklch(0.87 0 0);
+		--color-zinc-400: oklch(0.72 0 0);
+		--color-zinc-500: oklch(0.56 0 0);
+		--color-zinc-600: oklch(0.44 0 0);
+		--color-zinc-700: oklch(0.37 0 0);
+		--color-zinc-800: oklch(0.28 0 0);
+		--color-zinc-900: oklch(0.215 0 0);
+		--color-zinc-950: oklch(0.155 0 0);
+		accent-color: var(--color-brand-fill-dark);
+	}
 }
 :root[data-theme="light"] {
 	color-scheme: light;

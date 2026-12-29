@@ -35,7 +35,7 @@
 			aria-label={phase === "loading" ? "Loading page" : undefined}
 			data-testid="navigation-progress"
 		>
-			<div class="bar h-full origin-left bg-sky-600 dark:bg-sky-400" class:done={phase === "done"}></div>
+			<div class="bar h-full origin-left bg-brand dark:bg-brand-dark" class:done={phase === "done"}></div>
 		</div>
 	{/if}
 </div>

@@ -35,3 +35,28 @@ for (const colorScheme of ["light", "dark"] as const) {
 		}
 	});
 }
+
+for (const [colorScheme, theme] of [
+	["dark", null],
+	["light", "dark"],
+] as const) {
+	test(`dark mode is plain grey on black (system ${colorScheme}, theme ${theme ?? "not chosen"})`, async ({
+		page,
+		context,
+		baseURL,
+	}) => {
+		await page.emulateMedia({ colorScheme });
+		if (theme) await context.addCookies([{ name: "theme", value: theme, url: baseURL! }]);
+		await page.goto("/");
+		// Colours come back as oklch(lightness chroma hue): no chroma is a plain grey.
+		const chroma = (selector: string, property: "backgroundColor" | "color") =>
+			page
+				.locator(selector)
+				.first()
+				.evaluate((el, p) => Number(getComputedStyle(el)[p].match(/^oklch\(\S+ (\S+)/)?.[1]), property);
+		expect(await chroma("html", "backgroundColor")).toBe(0);
+		expect(await chroma("body > div > div > header", "backgroundColor")).toBe(0);
+		expect(await chroma("body > div > div", "color")).toBe(0);
+		expect(await chroma("header a", "color")).toBeGreaterThan(0.15);
+	});
+}
