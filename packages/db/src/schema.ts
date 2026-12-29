@@ -163,6 +163,27 @@ export const sellerProfiles = sqliteTable("seller_profiles", {
 	updatedAt: millis("updated_at").notNull(),
 });
 
+/** A seller's saved shipping and payment settings, copied into a sale (PRESET-seller). */
+export const salePresets = sqliteTable(
+	"sale_presets",
+	{
+		id: text("id").primaryKey(),
+		sellerId: text("seller_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		/** As `sales.shipping`; null when the sale it was saved from had no menu yet. */
+		shipping: json<unknown>("shipping"),
+		/** The shipping and payment keys of `sales.terms` (PRESET_TERMS in apps/web). */
+		terms: json<Record<string, unknown>>("terms").notNull(),
+		/** New sales start from it. At most one per seller. */
+		isDefault: flag("is_default").notNull().default(false),
+		createdAt: millis("created_at").notNull(),
+		updatedAt: millis("updated_at").notNull(),
+	},
+	(t) => [uniqueIndex("sale_presets_seller_name").on(t.sellerId, t.name)],
+);
+
 export const SALE_STATUSES = ["draft", "scheduled", "live", "closed", "archived", "deleted"] as const;
 export const SALE_VISIBILITIES = ["public", "unlisted", "private"] as const;
 
@@ -195,6 +216,8 @@ export const sales = sqliteTable(
 		terms: json<Record<string, unknown>>("terms").notNull().default({}),
 		/** Free-text rules and shipping policy. */
 		termsMd: text("terms_md").notNull().default(""),
+		/** The seller posts this sale's news to their Discord webhook (DISCORD-per-sale). */
+		discordPosts: flag("discord_posts").notNull().default(false),
 		createdAt: millis("created_at").notNull(),
 		updatedAt: millis("updated_at").notNull(),
 	},
@@ -336,6 +359,8 @@ export const itemImages = sqliteTable(
 		height: integer("height"),
 		sortOrder: integer("sort_order").notNull().default(0),
 		status: text("status", { enum: IMAGE_STATUSES }).notNull().default("pending"),
+		/** Relisting (SM-4.5-relist): the approved photo this one repeats; the engine copies the file. */
+		copiedFromImageId: text("copied_from_image_id"),
 		matchImageId: text("match_image_id"),
 		matchDistance: integer("match_distance"),
 		verifiedAt: millis("verified_at"),
@@ -608,6 +633,9 @@ export const notifications = sqliteTable(
 		emailedAt: millis("emailed_at"),
 		/** Failed sends so far; the email is given up (`failed`) after a few. */
 		emailAttempts: integer("email_attempts").notNull().default(0),
+		/** Web push: `pending` | `batched` | `sent` | `skipped` | `failed` (core PushStatus); null: not pushed. */
+		pushStatus: text("push_status"),
+		pushDueAt: millis("push_due_at"),
 	},
 	(t) => [
 		index("notifications_user_created").on(t.userId, t.createdAt),
@@ -617,6 +645,9 @@ export const notifications = sqliteTable(
 		index("notifications_user_unread")
 			.on(t.userId)
 			.where(sql`${t.readAt} IS NULL`),
+		index("notifications_push_due")
+			.on(t.userId, t.pushDueAt)
+			.where(sql`${t.pushStatus} IN ('pending', 'batched')`),
 		index("notifications_email_due")
 			.on(t.emailStatus, t.emailDueAt)
 			.where(sql`${t.emailStatus} IN ('pending', 'batched')`),
@@ -654,7 +685,7 @@ export const blocks = sqliteTable(
 	(t) => [primaryKey({ columns: [t.sellerId, t.blockedUserId] })],
 );
 
-export const REPORT_TARGETS = ["user", "sale", "item", "message"] as const;
+export const REPORT_TARGETS = ["user", "sale", "item", "message", "comment"] as const;
 export const REPORT_REASONS = [
 	"counterfeit",
 	"stolen_photo",
@@ -667,7 +698,7 @@ export const REPORT_REASONS = [
 ] as const;
 export const REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
 
-/** Reports of a user, sale, item or message, for the admin queue (ADMIN-report-queue, PLAN §9). */
+/** Reports of a user, sale, item, message or Q&A comment, for the admin queue (ADMIN-report-queue, PLAN §9). */
 export const reports = sqliteTable(
 	"reports",
 	{

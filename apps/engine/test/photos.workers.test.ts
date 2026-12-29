@@ -149,6 +149,24 @@ async function heldPhoto() {
 	return { me, imageId };
 }
 
+const down = () => Promise.reject(new Error("R2 down"));
+const unreachable = { get: down, put: down };
+
+/** A relisted item's photo, as the web Worker's copySale records it: a row, and no file yet. */
+async function carried(from: string, sellerId: string) {
+	const saleId = await sale(sellerId);
+	const itemId = await item(saleId);
+	const imageId = id("copy");
+	const key = `sales/${saleId}/items/${itemId}/${imageId}.jpg`;
+	await db
+		.prepare(
+			"INSERT INTO item_images (id, sale_id, item_id, seller_id, r2_key, content_type, bytes, status, copied_from_image_id, created_at) VALUES (?, ?, ?, ?, ?, 'image/jpeg', 1, 'pending', ?, ?)",
+		)
+		.bind(imageId, saleId, itemId, sellerId, key, from, Date.now())
+		.run();
+	return { imageId, saleId, itemId, key };
+}
+
 beforeEach(async () => {
 	// Matches are global; start every test from an empty index.
 	await db.batch([db.prepare("DELETE FROM image_hashes"), db.prepare("DELETE FROM account_flags")]);
@@ -383,7 +401,7 @@ describe("photo queue messages", () => {
 		expect((await consume([{ kind: "photo_verify", image_id: imageId }], false)).retryMessages).toEqual([
 			{ msgId: "p0" },
 		]);
-		const failing = { ...deps(), images: { get: () => Promise.reject(new Error("R2 down")) } };
+		const failing = { ...deps(), images: { ...unreachable } };
 		const batch = createMessageBatch("claimsale-notifications-local", [
 			{ id: "r0", timestamp: new Date(), attempts: 1, body: { kind: "photo_verify", image_id: imageId } },
 		]);
@@ -420,6 +438,84 @@ describe("photo queue messages", () => {
 		expect(ids).not.toContain(fresh);
 		expect(ids).not.toContain(ancient);
 		expect(count).toBe(ids.length);
+	});
+});
+
+describe("carrying photos over to a relisted sale", () => {
+	it("[SM-4.5-relist] copies the file and approves it with the original's hashes", async () => {
+		const me = await newSeller();
+		const original = await verified(me, cardA);
+		const copy = await carried(original, me.sellerId);
+		expect(await verify(copy.imageId)).toEqual({ kind: "carried" });
+		expect((await status(copy.imageId))?.status).toBe("approved");
+		const object = await env.IMAGES.get(copy.key);
+		expect(new Uint8Array(await object!.arrayBuffer())).toEqual(cardA);
+		expect(object!.httpMetadata?.contentType).toBe("image/jpeg");
+		const [from, to] = [await hashRow(original), await hashRow(copy.imageId)];
+		expect(to).toMatchObject({ sale_id: copy.saleId, item_id: copy.itemId, dhash: from!["dhash"] });
+		expect(await verify(copy.imageId)).toEqual({ kind: "skipped", why: "already_decided" });
+	});
+
+	it("[SM-4.5-relist] a photo an admin approved isn't held for review again", async () => {
+		const { me, imageId } = await heldPhoto();
+		await exports.default.reviewPhoto({ imageId, adminId: await seller(), decision: "approved" });
+		const copy = await carried(imageId, me.sellerId);
+		await verify(copy.imageId);
+		expect((await status(copy.imageId))?.status).toBe("approved");
+	});
+
+	it("[IMG-own-reuse] only the seller's own approved photo is copied", async () => {
+		const other = await newSeller();
+		const theirs = await verified(other, cardA);
+		const copy = await carried(theirs, await seller());
+		expect(await verify(copy.imageId)).toEqual({ kind: "unreadable" });
+		expect((await status(copy.imageId))?.status).toBe("rejected");
+		expect(await env.IMAGES.get(copy.key)).toBeNull();
+	});
+
+	it("[SM-4.5-relist] the web Worker's request queues every copy of the sale; an R2 failure leaves it pending", async () => {
+		const me = await newSeller();
+		const original = await verified(me, cardA);
+		const failing = await carried(original, me.sellerId);
+		const outcome = await Effect.runPromiseExit(
+			verifyPhoto({ ...deps(), images: { ...unreachable } }, failing.imageId),
+		);
+		expect(outcome._tag).toBe("Failure");
+		expect((await status(failing.imageId))?.status).toBe("pending");
+		expect(await exports.default.requestCarriedPhotos({ saleId: failing.saleId })).toEqual({
+			ok: true,
+			value: 1,
+		});
+		await vi.waitFor(async () => expect((await status(failing.imageId))?.status).toBe("approved"), {
+			timeout: 15_000,
+			interval: 200,
+		});
+	});
+
+	it("0014 only adds a nullable column, and keeps existing photos", async () => {
+		const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0014_"));
+		expect(migration!.queries.map((q) => q.trim()).filter(Boolean)).toEqual([
+			"ALTER TABLE `item_images` ADD `copied_from_image_id` text;",
+		]);
+		const stub = env.SALE_ENGINE.get(env.SALE_ENGINE.idFromName("migration-check-0014"));
+		await runInDurableObject(stub, (_instance, state) => {
+			const sql = state.storage.sql;
+			for (const m of env.TEST_MIGRATIONS.filter((x) => x.name < "0014_"))
+				for (const query of m.queries) sql.exec(query);
+			sql.exec(
+				`INSERT INTO users (id, email, display_name, created_at, updated_at) VALUES ('u1', 'a@example.test', 'A', 1, 1)`,
+			);
+			sql.exec(
+				`INSERT INTO sales (id, seller_id, slug, title, created_at, updated_at) VALUES ('s1', 'u1', 's1', 'S', 1, 1)`,
+			);
+			sql.exec(
+				`INSERT INTO item_images (id, sale_id, seller_id, r2_key, content_type, bytes, created_at) VALUES ('p1', 's1', 'u1', 'k', 'image/jpeg', 1, 1)`,
+			);
+			for (const query of migration!.queries) sql.exec(query);
+			expect(sql.exec("SELECT id, copied_from_image_id AS c FROM item_images").toArray()).toEqual([
+				{ id: "p1", c: null },
+			]);
+		});
 	});
 });
 

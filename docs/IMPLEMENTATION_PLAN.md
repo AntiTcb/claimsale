@@ -290,8 +290,22 @@ database. That is the trigger STATE_MACHINES §9 named, so the fallback was take
     message instead of one per claim. Revisit if the next load test shows the consumer.
 
 ### After the pilot (PLAN Phase 2)
-Stripe Billing for Pro, merged invoices (D16), Discord webhooks, Q&A, web push, auto
-promotion after the deadline, block list UI, presets, duplicate/relist, feedback display.
+Built on `claude/phase-2-e5e4bb`, one commit per feature:
+- **Seller block list** (`/sell/blocks`), **shipping and payment presets**, **duplicate a sale and
+  relist unsold items**, **per-item Q&A**, **automatic promotion after the payment deadline** (the
+  promoted buyer's invoice follows the auto-send setting, D72).
+- **Photos and video in Q&A answers** (D74): videos stream through the Worker into R2 and aren't
+  re-encoded, so an HEVC clip from an iPhone won't play in every browser; those buyers get a download
+  link. Never tried with a real phone's video.
+- **Discord posts** (Seller Pro, D71): the seller's own webhook, chosen per sale. Never tried against
+  a real Discord channel.
+- **Web push** (S14): off until the VAPID keys are set. Never tried on a real device.
+- **Stripe Billing for Pro** (S19, D73): off until both Stripe keys are set. Never tried against
+  Stripe's test mode; the prices are the owner's to set in Stripe.
+- Owner steps for push and Stripe are in TECH_STACK §11.
+
+Not started: **merged invoices** (D16). They build on invoice adjustments and free-over shipping,
+which have to be in `dev` first.
 
 ## 3. Order
 

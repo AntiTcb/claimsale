@@ -2,12 +2,13 @@
 	import { displayAttributes, formatCents, gameBySlug } from "@claimsale/core";
 	import { invalidateAll } from "$app/navigation";
 	import ItemGallery from "#lib/components/ItemGallery.svelte";
+	import ItemQuestions from "#lib/components/ItemQuestions.svelte";
 	import LiveItemPanel from "#lib/components/LiveItemPanel.svelte";
 	import { describeItem } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
 	import { useDates } from "#lib/time-zone.svelte.ts";
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const dates = useDates();
 	const item = $derived(data.item);
 	const attributes = $derived(displayAttributes(item.kind, gameBySlug(item.gameId) ?? null, item.attributes));
@@ -76,4 +77,16 @@
 			{/if}
 		</div>
 	</div>
+	<ItemQuestions
+		saleId={data.saleId}
+		itemId={item.id}
+		threads={data.questions}
+		signedIn={data.signedIn}
+		isSeller={data.isSeller}
+		canAsk={data.canAsk}
+		canAnswer={data.canAnswer}
+		askHint={data.askHint}
+		signInHref="/login?next=/s/{data.header.slug}/i/{item.id}"
+		result={form}
+	/>
 </section>

@@ -101,7 +101,9 @@ export class RpcError extends Error {
  * Optional secrets, set with `wrangler secret put` and absent by default. They
  * are not in EngineEnv because `wrangler types` only knows declared secrets.
  */
-export function optionalSecret(env: EngineEnv, name: "TRACE_PROBE_TO"): string | undefined {
+export type OptionalSecret = "TRACE_PROBE_TO" | "VAPID_PUBLIC_KEY" | "VAPID_PRIVATE_KEY" | "VAPID_SUBJECT";
+
+export function optionalSecret(env: EngineEnv, name: OptionalSecret): string | undefined {
 	const value: unknown = Reflect.get(env, name);
 	return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
 }

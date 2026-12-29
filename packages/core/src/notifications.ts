@@ -22,12 +22,15 @@ export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, { label: string; hint: string }>> = {
 	purchases: {
 		label: "Your claims and offers",
-		hint: "Invoices (listing what you won), counters, payments and shipping",
+		hint: "Invoices (listing what you won), counters, payments and shipping; also problems paying for Pro",
 	},
 	selling: { label: "Your sales", hint: "New claims and offers, payments; batched every few minutes" },
 	followed_sellers: { label: "Sellers you follow", hint: "New sales from them" },
 	want_list: { label: "Want list matches", hint: "A card on your want list is listed in a public sale" },
-	messages: { label: "Messages", hint: "Only when a message stays unread for 10 minutes" },
+	messages: {
+		label: "Messages",
+		hint: "Messages and replies to your questions, only when still unread after 10 minutes",
+	},
 };
 
 export const NOTIFICATION_TYPES = [
@@ -43,6 +46,7 @@ export const NOTIFICATION_TYPES = [
 	"payment_not_received",
 	"payment_confirmed",
 	"invoice_shipped",
+	"pro_payment_failed",
 	// Seller side (emailed as a digest)
 	"seller_new_claim",
 	"seller_new_offer",
@@ -51,12 +55,14 @@ export const NOTIFICATION_TYPES = [
 	"seller_takeback_requested",
 	"seller_rescind_contested",
 	"seller_rescind_resolved",
+	"seller_new_question",
 	// Discovery
 	"followed_sale_scheduled",
 	"followed_sale_live",
 	"want_list_match",
 	// Messaging
 	"new_message",
+	"question_answered",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -72,6 +78,7 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	payment_not_received: "purchases",
 	payment_confirmed: "purchases",
 	invoice_shipped: "purchases",
+	pro_payment_failed: "purchases",
 	seller_new_claim: "selling",
 	seller_new_offer: "selling",
 	seller_decision_needed: "selling",
@@ -79,10 +86,12 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	seller_takeback_requested: "selling",
 	seller_rescind_contested: "selling",
 	seller_rescind_resolved: "selling",
+	seller_new_question: "selling",
 	followed_sale_scheduled: "followed_sellers",
 	followed_sale_live: "followed_sellers",
 	want_list_match: "want_list",
 	new_message: "messages",
+	question_answered: "messages",
 };
 
 export function categoryOf(type: NotificationType): NotificationCategory {
@@ -199,7 +208,7 @@ export interface SaleEventContext {
 		readonly status?: string;
 	};
 	readonly entries: ReadonlyMap<string, { readonly buyerId: UserId; readonly kind: "claim" | "offer" }>;
-	readonly items: ReadonlyMap<string, { readonly title: string }>;
+	readonly items: ReadonlyMap<string, { readonly title: string; readonly soldOut?: boolean }>;
 	readonly invoices: ReadonlyMap<string, { readonly buyerId: UserId; readonly totalCents: number }>;
 }
 
@@ -604,6 +613,13 @@ export function describeNotification(type: NotificationType, payload: Notificati
 				path: invoicePath,
 				action: "View the invoice",
 			};
+		case "pro_payment_failed":
+			return {
+				title: "Your Pro payment didn't go through",
+				body: "Update your card within 7 days to keep Pro.",
+				path: "/me/billing",
+				action: "Update your card",
+			};
 		case "invoice_overdue":
 			return {
 				title: `Your invoice from ${sale} is overdue`,
@@ -683,6 +699,20 @@ export function describeNotification(type: NotificationType, payload: Notificati
 				body: `An admin reviewed your rescind of ${item} in ${sale} and found ${faultPhrase(payload)}.`,
 				path: `${sellerPath}/manage`,
 				action: "Open the control room",
+			};
+		case "seller_new_question":
+			return {
+				title: `New question about ${item}`,
+				body: `Someone posted in the questions about ${item} in ${sale}.`,
+				path: `${itemPath}#questions`,
+				action: "Answer it",
+			};
+		case "question_answered":
+			return {
+				title: `New reply to your question about ${item}`,
+				body: `${payload["fromSeller"] === 1 ? "The seller" : "Someone"} replied to your question about ${item} in ${sale}.`,
+				path: `${itemPath}#questions`,
+				action: "Read the reply",
 			};
 		case "followed_sale_scheduled":
 			return {
@@ -813,6 +843,8 @@ function digestPhrase(type: NotificationType, n: number): string {
 			return plural("contested rescind", "contested rescinds");
 		case "seller_rescind_resolved":
 			return plural("rescind decided", "rescinds decided");
+		case "seller_new_question":
+			return plural("new question", "new questions");
 		default:
 			return plural("update", "updates");
 	}

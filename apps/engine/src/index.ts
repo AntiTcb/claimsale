@@ -1,5 +1,6 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { Effect, Schema } from "effect";
+import { removeUnpostedMedia } from "./answer-media.ts";
 import {
 	CATALOG_CRON,
 	catalogCron,
@@ -24,18 +25,27 @@ import { handleQueue, handleScheduled } from "./handlers.ts";
 import { health, type HealthReport } from "./health.ts";
 import { mailerFor } from "./mailer.ts";
 import {
+	commentPosted,
 	messagePosted,
 	requestAllowlistInvites,
 	sweepNotifications,
+	testDiscord,
 	type InviteRequestInput,
+	type CommentPostedInput,
+	proPaymentFailed,
+	type DiscordTestInput,
+	type ProPaymentFailedInput,
+	type DiscordTestResult,
 	type MessagePostedInput,
 	type NotifyDeps,
 } from "./notifications/index.ts";
 import {
+	requestCarriedPhotos,
 	requestVerification,
 	requeueStalePhotos,
 	reviewPhoto,
 	workerDecoder,
+	type CarriedPhotosInput,
 	type PhotoReviewInput,
 	type PhotoVerificationInput,
 } from "./photos/index.ts";
@@ -80,8 +90,15 @@ export type { HealthReport } from "./health.ts";
 export type { EngineEnv } from "./env.ts";
 export type { RpcResult, RuntimeCapabilities } from "./runtime.ts";
 export type { TraceProbeInput, TraceProbeResult } from "./trace-probe.ts";
-export type { PhotoReviewInput, PhotoVerificationInput } from "./photos/index.ts";
-export type { InviteRequestInput, MessagePostedInput } from "./notifications/index.ts";
+export type { CarriedPhotosInput, PhotoReviewInput, PhotoVerificationInput } from "./photos/index.ts";
+export type {
+	CommentPostedInput,
+	DiscordTestInput,
+	DiscordTestResult,
+	InviteRequestInput,
+	MessagePostedInput,
+	ProPaymentFailedInput,
+} from "./notifications/index.ts";
 export type {
 	CatalogSearchHit,
 	CatalogSearchInput,
@@ -252,6 +269,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 		return runForRpc(this.env, "engine.photos.request", requestVerification(this.env.NOTIFICATIONS, input));
 	}
 
+	/** Queues the file copies of a relisted sale's photos (SM-4.5-relist). */
+	async requestCarriedPhotos(input: CarriedPhotosInput): Promise<RpcResult<number>> {
+		return runForRpc(this.env, "engine.photos.carry", requestCarriedPhotos(this.env, input));
+	}
+
 	/** An admin approves or rejects a photo held for review; false if it wasn't in review. */
 	async reviewPhoto(input: PhotoReviewInput): Promise<RpcResult<boolean>> {
 		return runForRpc(this.env, "engine.photos.review", reviewPhoto(this.env.DB, input));
@@ -267,6 +289,38 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 			"engine.notifications.message_posted",
 			messagePosted(notifyDeps(this.env), input),
 		);
+	}
+
+	/** The web Worker stored a question or an answer about an item (QA-notify). */
+	async commentPosted(input: CommentPostedInput): Promise<RpcResult<boolean>> {
+		return runForRpc(
+			this.env,
+			"engine.notifications.comment_posted",
+			commentPosted(notifyDeps(this.env), input),
+		);
+	}
+
+	/**
+	 * The key browsers subscribe to web push with; null while push isn't set up.
+	 *
+	 * @spec PUSH-off
+	 */
+	async pushPublicKey(): Promise<string | null> {
+		return vapidKeys(this.env)?.publicKey ?? null;
+	}
+
+	/** The web Worker saw a Pro renewal fail (BILL-grace). */
+	async proPaymentFailed(input: ProPaymentFailedInput): Promise<RpcResult<boolean>> {
+		return runForRpc(
+			this.env,
+			"engine.notifications.pro_payment_failed",
+			proPaymentFailed(notifyDeps(this.env), input),
+		);
+	}
+
+	/** Posts a hello to the seller's own webhook, so they see it works (DISCORD-delivery). */
+	async testDiscord(input: DiscordTestInput): Promise<RpcResult<DiscordTestResult>> {
+		return runForRpc(this.env, "engine.discord.test", testDiscord(notifyDeps(this.env), input));
 	}
 
 	/** The seller saved a private sale's invite list: email the new addresses once it is published. */
@@ -464,6 +518,11 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 		await run(this.env, "engine.cron.exports", expireExports({ db: this.env.DB, bucket: this.env.IMAGES }));
 		await run(
 			this.env,
+			"engine.cron.answer_media",
+			removeUnpostedMedia({ db: this.env.DB, bucket: this.env.IMAGES }),
+		);
+		await run(
+			this.env,
 			"engine.cron.notifications",
 			sweepNotifications(notifyDeps(this.env)).pipe(Effect.provide(mailerFor(this.env))),
 		);
@@ -471,5 +530,18 @@ export default class Engine extends WorkerEntrypoint<EngineEnv> {
 }
 
 function notifyDeps(env: EngineEnv): NotifyDeps {
-	return { db: env.DB, queue: env.NOTIFICATIONS, siteUrl: env.SITE_URL.replace(/\/+$/, "") };
+	return {
+		db: env.DB,
+		queue: env.NOTIFICATIONS,
+		siteUrl: env.SITE_URL.replace(/\/+$/, ""),
+		push: vapidKeys(env),
+	};
+}
+
+/** Our web push keys, or undefined while any is missing: then push is off (PUSH-off). */
+function vapidKeys(env: EngineEnv): NotifyDeps["push"] {
+	const publicKey = optionalSecret(env, "VAPID_PUBLIC_KEY");
+	const privateKey = optionalSecret(env, "VAPID_PRIVATE_KEY");
+	const subject = optionalSecret(env, "VAPID_SUBJECT");
+	return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : undefined;
 }

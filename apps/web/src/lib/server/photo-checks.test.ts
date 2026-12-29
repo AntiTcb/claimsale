@@ -1,15 +1,21 @@
 import { Effect, Exit } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { requestPhotoCheck, reviewHeldPhoto, type PhotoRpc } from "./photo-checks.ts";
+import { requestPhotoCheck, requestPhotoCopies, reviewHeldPhoto, type PhotoRpc } from "./photo-checks.ts";
 
 type Request = PhotoRpc["requestPhotoVerification"];
+type Carry = PhotoRpc["requestCarriedPhotos"];
 type Review = PhotoRpc["reviewPhoto"];
 
-function engine(overrides: { request?: Request; review?: Review } = {}) {
+function engine(overrides: { request?: Request; review?: Review; carry?: Carry } = {}) {
 	const request = vi.fn<Request>(overrides.request ?? (async () => ({ ok: true, value: true })));
 	const review = vi.fn<Review>(overrides.review ?? (async () => ({ ok: true, value: true })));
-	const rpc: PhotoRpc = { requestPhotoVerification: request, reviewPhoto: review };
-	return { rpc, request, review };
+	const carry = vi.fn<Carry>(overrides.carry ?? (async () => ({ ok: true, value: 2 })));
+	const rpc: PhotoRpc = {
+		requestPhotoVerification: request,
+		requestCarriedPhotos: carry,
+		reviewPhoto: review,
+	};
+	return { rpc, request, review, carry };
 }
 
 describe("photo checks over RPC", () => {
@@ -30,6 +36,14 @@ describe("photo checks over RPC", () => {
 			request: async () => ({ ok: false, error: { name: "QueueError", message: "full" } }),
 		});
 		expect(await Effect.runPromise(requestPhotoCheck(refused.rpc, "img-1"))).toBe(false);
+	});
+
+	it("[SM-4.5-relist] queues a relisted sale's photo copies, and never fails the relist", async () => {
+		const { rpc, carry } = engine();
+		expect(await Effect.runPromise(requestPhotoCopies(rpc, "sale-2"))).toBe(true);
+		expect(carry).toHaveBeenCalledWith({ saleId: "sale-2" });
+		const down = engine({ carry: () => Promise.reject(new Error("service binding unavailable")) });
+		expect(await Effect.runPromise(requestPhotoCopies(down.rpc, "sale-2"))).toBe(false);
 	});
 
 	it("[IMG-dup-review] passes an admin's decision through, and fails when the engine does", async () => {

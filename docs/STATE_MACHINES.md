@@ -227,6 +227,9 @@ The seller's one-click **"Rescind and pass to next"** (D13) is `rescind` followe
 - Items with free units and only open offers: the seller has 24h to accept, then they
   `lost`. *(This uses the same window length as the seller's decision window.)*
 - Items with no entries become `unsold`. A one-click "Relist unsold" creates a new draft sale.
+  It copies the units nobody won, leaving out withdrawn items and any item with a claim or
+  offer still waiting. "Duplicate this sale" copies every item that isn't withdrawn, at its
+  full quantity, from a sale in any status.
 - Open backups stay open until every unit of their item is **paid**, then become `lost`.
 
 ---
@@ -290,7 +293,10 @@ stateDiagram-v2
   options are hidden when the subtotal is over the seller's threshold ($20 free / $40 Pro, D15).
 - **When the payment deadline passes,** the seller sees "rescind and pass to next"
   on each line. Automatic rescind is opt-in per sale (D13). When it's on, the
-  `overdue` alarm runs rescind + promote on every line.
+  `overdue` alarm runs rescind + promote on every line. If the sale also has
+  auto-send at close on, the promoted buyers' new invoices are sent at once, each with
+  its own payment deadline, so an item keeps moving down the queue until someone pays.
+  With auto-send off they stay drafts for the seller to review.
 - **`gmv_cents`** is recorded when the invoice becomes `paid`; this feeds the fee ledger later (section 3a).
 
 ---
@@ -541,6 +547,7 @@ IDs stay in the table, marked ~~struck~~.
 | `IMG-dup-reject` | A photo within the reject distance of another seller's image (any variant) is rejected without revealing the other seller | PLAN 3 (Photo authenticity) |
 | `IMG-dup-review` | A photo in the review band is held for admin review and blocks publishing until resolved | PLAN 3 (Photo authenticity) |
 | `IMG-own-reuse` | Own-photo reuse is allowed only for relisting the same item; blocked across different items | PLAN 3 (Photo authenticity) |
+| `SM-4.5-relist` | Duplicating a sale, or relisting what didn't sell once it closed, makes a new draft with copies of the items, their approved photos and the terms; the first sale doesn't change. Relisting takes only unwon units of items nothing is waiting on; withdrawn items are never copied. Free limits apply to the copy (items, photos per item, visibility, 24-hour deadline, decision window, hidden minimum) | 4.5, PLAN 4 (Phase 2), D65 |
 | `IMG-hash-robust` | Hashes match across resize, recompress, mirror and 90° rotations (property-tested) | TECH_STACK S33 |
 | `IMG-repeat-offender` | Repeated rejected matches flag the account for admin review | PLAN 3 (Photo authenticity) |
 | `TCG-market-placeholder` | The market price appears only as a placeholder and hint for the item's seller; the price is never set without a seller action; market prices are never in buyer-facing responses | PLAN 3, D64 |
@@ -559,12 +566,16 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-9-entry-rate-limit` | Claims and offers are rate-limited per buyer before the Durable Object; over the limit → `rate_limited`, nothing written | 9 |
 | `SM-4.3.1-abuse-guard` | When the admin overturns a seller's third contested buyer-fault rescind (moves it to seller or neutral) within 30 days, counted by when each was resolved, the seller is flagged in the admin queue | 4.3.1, 9a, D68 |
 | `REP-buyer-record` | The seller sees each claimant's record (completed purchases, non-pay, payment reversed, take-backs, violations, Pro rescinds, member since); only final rescinds count, by their resolved fault | PLAN 3b, 4.3.1 |
+| `REP-seller-history` | A seller sees their own history with a buyer: completed invoices, and each non-payment, reversed payment, take-back, violation and Pro rescind with its item and sale. Only that seller's sales are included, only final rescinds count (by their resolved fault), and no other seller sees it | PLAN 4 (Phase 2) |
+| `BLOCK-seller-list` | A seller keeps a private block list, by handle or from the control room, with an optional note of at most 300 characters that only they see; nobody can block themself. A block or unblock reaches the engine at once and leaves claims already made as they are | PLAN 4 (Phase 2), PLAN 9 |
 | `ADMIN-ban` | An admin bans an account with a reason: its sessions end, it can't sign in again, and the engine rejects its claims and offers; unbanning restores sign-in. Every ban and unban is audit-logged | PLAN 9, D22 |
 | `ADMIN-pro-grant` | An admin grants seller, buyer or bundle Pro as a `granted` subscription (open-ended or until a date) and can revoke it; tiers follow at once; every grant and revoke is audit-logged | PLAN 3a, 4 (Phase 1) |
 | `ADMIN-decision-window` | A Pro seller asks for a decision-window cap above 7 days (up to 30) with a reason; an admin approves it (the cap becomes the requested hours) or declines it, and can reset an approved cap to 7 days; every decision and reset is audit-logged | D68 |
-| `ADMIN-report-queue` | A signed-in user reports a user, sale, item or message with a reason; one open report per reporter and target; reports wait in the admin queue until resolved or dismissed with a note | PLAN 9 |
+| `ADMIN-report-queue` | A signed-in user reports a user, sale, item, message or Q&A comment with a reason; one open report per reporter and target; reports wait in the admin queue until resolved or dismissed with a note | PLAN 9 |
 | `SM-6-shipping-menu` | The seller's shipping menu has 1–10 options, each with a label and a flat price of $0–$100 in cents and a tracked flag; option IDs stay stable across edits | 6, D15 |
+| `PRESET-seller` | A seller keeps up to 20 named presets of a sale's shipping menu and payment terms (accepted methods, payment deadline, ships-to, auto-send, auto-rescind), private to them. Applying one to a draft, scheduled or live sale copies it, so later changes to the preset never reach a sale; one preset can be the start of every new sale. A 24-hour deadline becomes 48 hours for a free seller | PLAN 4 (Phase 2), D13, D15 |
 | `SM-6-address-snapshot` | "I've paid" needs one of the buyer's saved addresses; the invoice keeps a snapshot (and the shipping option's label), which later address-book edits don't change; the seller sees it only on that buyer's invoices | 6, PLAN 3 (Invoice) |
+| `SM-6-promoted-auto-send` | When automatic rescind passes an overdue invoice's items on and the sale has auto-send at close on, the draft invoices that gained a promoted item are sent at once with a fresh payment deadline; other drafts, and every draft when auto-send is off, wait for the seller | 6, D13, D49, D72 |
 | `SM-6-overdue-rescind` | On an overdue invoice the seller can, in one click, rescind every line for non-payment and pass each item to the next backup | 6, D13 |
 | `LIVE-broadcast` | The sale's live socket sends server time and a snapshot on every (re)connect, then one versioned diff per committed write; writes made outside a command (the web item editor, import batches) send every viewer a fresh snapshot marked `edited`, and the page refetches its item details (also when an item it shows is missing from a snapshot); clients keep each item's highest version | 9, PLAN 5 (Realtime details) |
 | `LIVE-access` | A live socket opens only for a viewer who may see the sale (`SM-2-visibility`, private sales included) and only from the site's own pages; when a sale goes back to draft, or a published private sale's access changes (it becomes private, its password changes or is removed, its invite list is turned off or loses an address), every socket but the seller's is closed and the page checks access again | 2, 9, D5 |
@@ -584,6 +595,32 @@ IDs stay in the table, marked ~~struck~~.
 | `MSG-block` | A seller can block a user: the blocked user can't message the seller (or claim, `SM-4.1-buyer-requirements`); the seller can unblock | PLAN 3 (Messaging), PLAN 9 |
 | `MSG-report` | Any participant can report a message (one open report per message per reporter); reports go to the admin queue | PLAN 3 (Messaging), PLAN 9 |
 | `MSG-email-unread` | A new message notifies the other side in-app at once and by email only if still unread 10 minutes later; bodies are never emailed or logged | PLAN 3 (Messaging) |
+| `QA-post` | Anyone who can see a sale, is signed in with a verified email and isn't blocked by its seller can ask about an item or reply to a question while the sale is scheduled or live; after it closes only the seller can still answer. 1–1000 characters (the seller's answers can also carry photos and video, `QA-media`), at most 30 posts per account per hour. Posting is never a claim | PLAN 3 (Q&A) |
+| `QA-threads` | An item's questions are shown newest first, each with its answers oldest first (one level: an answer belongs to a question of the same item); the seller's answers are marked. The page never carries account IDs | PLAN 3 (Q&A) |
+| `QA-delete` | A question or answer can be removed by its author, the sale's seller or an admin. Its text and author stop being shown at once; a removed question keeps its place while it has answers. The stored text stays for open reports | PLAN 3 (Q&A), PLAN 9 |
+| `QA-notify` | A question or reply notifies the seller (in their digest) and the person who asked (by email only if still unread 10 minutes later), never its own author; the text is never emailed or logged | PLAN 3 (Q&A), PLAN 5 (Notifications) |
+| `QA-report` | A signed-in user can report someone else's question or answer, once; the admin sees its text and can remove it | PLAN 9 |
+| `QA-media` | The sale's seller can add up to 10 photos and 5 videos (60 seconds and 100 MB each) to an answer, which then needs no text; nobody else can attach anything. Files are uploaded first and tied to the answer when it is posted; at most 150 uploads per seller per hour | PLAN 3 (Q&A), D74 |
+| `QA-media-privacy` | Photos lose EXIF/GPS, and videos every box and track that isn't picture or sound (location, timed metadata), in the browser and again on the server; a video that still has a data track is refused. Videos aren't re-encoded | PLAN 3 (Q&A), PLAN 5 (Images) |
+| `QA-media-access` | An answer's photos and videos are served to whoever can see the sale, only while the answer is shown; before posting only its seller gets them, and admins always do (reports). Never cached; `Range` requests are answered, which Safari needs to play video | PLAN 3 (Q&A), PLAN 9 |
+| `QA-media-cleanup` | Files uploaded but not posted within 24 hours are deleted by the cron | PLAN 3 (Q&A) |
+| `DISCORD-pro` | Discord posts need Seller Pro, both when they are set up and when each post is sent; a seller who leaves Pro keeps the webhook (posting pauses) and can always disconnect it | D19 |
+| `DISCORD-webhook-url` | A seller connects one webhook by pasting its URL. Only `https` URLs of Discord's webhook endpoint are accepted, and only the ID and token are stored; the engine builds the address itself. The token is never logged or sent back to a page | D19, PLAN 9 |
+| `DISCORD-per-sale` | Posting is off until the seller turns it on for a sale (any visibility); they can turn it off again at any time. A duplicated or relisted sale keeps the choice | D19, D71 |
+| `DISCORD-events` | The seller chooses among: scheduled, live, closed (items sold of how many) and item sold out. Posts never name a buyer or an amount and never ping anyone; a private sale's posts carry only its title and link, and its items are never posted. News that is no longer true when it is sent is dropped | D19, D71 |
+| `DISCORD-delivery` | Each event posts once, however often it is delivered; due posts of a sale go out together. When Discord is down or rate limits us the post is retried up to 5 times, waiting as long as Discord asks; a webhook Discord refuses (401, 403, 404) is marked broken and shown to the seller until it is replaced or a test post works | D19 |
+| `PUSH-what` | Web push says what the bell says, on every device the user turned it on for: messages and answers at once, a seller's activity as one push per 5-minute window, more than 3 at a time as one summary. A win isn't pushed; the invoice is, like email (`NOTIF-buyer-wins-invoice`) | PLAN 5 (Notifications) |
+| `PUSH-preferences` | Push is off until the user turns it on on a device; then each category can be turned off, separately from email | PLAN 5 (Notifications) |
+| `PUSH-session` | A device's subscription belongs to the session it was made in: signing out, or the session ending, stops it. A browser belongs to one account at a time, and a user has at most 10 devices | PLAN 6, PLAN 9 |
+| `PUSH-endpoint` | Only subscriptions at the known push services (Google, Mozilla, Microsoft, Apple) are accepted, because our server calls that address | PLAN 9 |
+| `PUSH-delivery` | Each notification is pushed once; one read before it is sent isn't pushed. A device the push service reports gone (404, 410) is forgotten. When no device could be reached it is tried again for 30 minutes. Endpoints are never logged | PLAN 5 (Notifications) |
+| `PUSH-off` | Without the VAPID keys nothing is pushed or stored for push, and pages don't offer it | S14 |
+| `BILL-pro-until` | A paid subscription gives its plan's tier while Stripe calls it active or trialing: 3 days past a period that will renew (so a late webhook takes nothing from someone who paid), and exactly to the end of a cancelled one. Never paid, unpaid, paused and ended subscriptions give nothing | PLAN 3a, D36 |
+| `BILL-grace` | When a renewal fails, Pro stays on for 7 days from when we learn of it. The user gets one notification per failed renewal and a banner on every page until it is paid or ends | D73 |
+| `BILL-grants` | Pro granted by an admin and Pro paid through Stripe are stored apart; either gives the tier, and changes to one never touch the other | PLAN 3a, D36 |
+| `BILL-one` | A user has at most one Stripe subscription: one who has it changes the plan in Stripe's portal, and starting a checkout closes the earlier one | PLAN 3a |
+| `BILL-webhook` | Only webhooks with Stripe's valid signature are read. Each one makes us read that customer's subscriptions from Stripe again, so repeated or late events do no harm; a failure answers 500 and Stripe sends it again | PLAN 3a, S19 |
+| `BILL-off` | Without both Stripe keys nobody can buy Pro and pages don't offer it; Pro that is already stored keeps working | S19 |
 | `HOME-claimed-sales` | The landing page lists the live sales in which the signed-in user has a won, open or countered entry, closing soonest first, with how many they won and how many wait; unlisted and private sales are included, and nobody else sees the list | PLAN 7 |
 | `DISC-public-only` | Browse, game pages, search and "who has this card?" show only public sales that are scheduled or live, and only their items that aren't withdrawn; drafts, unlisted, private, closed and deleted sales never appear. Results carry only buyer-facing fields (no hidden minimum, SKU or market price) | D28, D56, PLAN 6 (Phase 1) |
 | `DISC-who-has` | "Who has this card?" lists every listing of one catalog product across discoverable sales (`DISC-public-only`), items still available first, then cheapest first | PLAN 3 (TCG catalog) |

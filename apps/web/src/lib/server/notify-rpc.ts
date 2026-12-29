@@ -13,9 +13,11 @@ type RpcResult<A> =
 /** The engine methods used here (the ENGINE service binding has them). */
 export interface NotifyRpc {
 	messagePosted(input: { messageId: string }): Promise<RpcResult<boolean>>;
+	commentPosted(input: { commentId: string }): Promise<RpcResult<boolean>>;
 	sendAllowlistInvites(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	listingsChanged(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
 	revokeLiveViewers(input: { saleId: string; sellerId: string }): Promise<RpcResult<boolean>>;
+	proPaymentFailed(input: { subscriptionId: string }): Promise<RpcResult<boolean>>;
 	buyerChanged(input: { userId: string; sellerId?: string }): Promise<RpcResult<number>>;
 }
 
@@ -38,6 +40,10 @@ const bestEffort = <A>(what: string, run: () => Promise<RpcResult<A>>) =>
 export const notifyMessagePosted = (engine: NotifyRpc, messageId: string) =>
 	bestEffort("message notification", () => engine.messagePosted({ messageId }));
 
+/** A question or an answer about an item was stored: the engine tells the seller and the asker (QA-notify). */
+export const notifyCommentPosted = (engine: NotifyRpc, commentId: string) =>
+	bestEffort("question notification", () => engine.commentPosted({ commentId }));
+
 /** The invite list of a published private sale was saved: invite the new addresses (NOTIF-allowlist-invite). */
 export const requestAllowlistInvites = (engine: NotifyRpc, saleId: string, sellerId: string) =>
 	bestEffort("allowlist invites", () => engine.sendAllowlistInvites({ saleId, sellerId }));
@@ -59,6 +65,10 @@ export const buyerStandingChanged = (engine: NotifyRpc, userId: string, sellerId
 	bestEffort("buyer standing", () =>
 		engine.buyerChanged(sellerId === undefined ? { userId } : { userId, sellerId }),
 	);
+
+/** A Pro renewal failed: tell its owner to update their card (BILL-grace). */
+export const notifyProPaymentFailed = (engine: NotifyRpc, subscriptionId: string) =>
+	bestEffort("Pro payment notice", () => engine.proPaymentFailed({ subscriptionId }));
 
 /** A private sale's access changed: viewers other than the seller are disconnected (LIVE-access). */
 export const revokeLiveAccess = (engine: NotifyRpc, saleId: string, sellerId: string) =>

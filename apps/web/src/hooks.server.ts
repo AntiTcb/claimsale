@@ -7,7 +7,15 @@ import { activeTraceIds, reportError } from "#lib/server/runtime.ts";
 import { colorScheme, parseTheme, THEME_COOKIE } from "#lib/theme.ts";
 
 /** Paths that never need the session: Better Auth's own routes and machine endpoints. */
-const SESSIONLESS = ["/api/auth/", "/api/health", "/api/debug/", "/api/test/", "/api/staging/", "/_app/"];
+const SESSIONLESS = [
+	"/api/auth/",
+	"/api/health",
+	"/api/debug/",
+	"/api/test/",
+	"/api/staging/",
+	"/api/stripe/",
+	"/_app/",
+];
 
 /**
  * Loads the session into `locals` and sends accounts that haven't finished

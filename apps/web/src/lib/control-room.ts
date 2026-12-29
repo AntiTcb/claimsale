@@ -10,6 +10,7 @@ import {
 	type RescindPhase,
 	type RescindReasonCode,
 } from "@claimsale/core";
+import type { BuyerHistory } from "./buyer-history.ts";
 
 /**
  * The seller control room's view model (`/sell/[saleId]/manage`), shared by the server
@@ -51,6 +52,10 @@ export interface BuyerSummary {
 	readonly handle: string | null;
 	readonly displayName: string;
 	readonly record: BuyerReputation;
+	/** Their history in this seller's own sales (REP-seller-history); only in the control room. */
+	readonly history?: BuyerHistory | undefined;
+	/** The seller blocked them (BLOCK-seller-list); only in the control room. */
+	readonly blocked?: boolean;
 }
 
 export interface PendingTakeback {

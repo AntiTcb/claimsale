@@ -8,8 +8,8 @@ import {
 	markAllRead,
 	markConversationNotificationsRead,
 	openNotification,
-	readEmailOff,
-	saveEmailPreferences,
+	readPreferences,
+	savePreferences,
 	unreadCount,
 } from "./notifications.ts";
 
@@ -94,17 +94,24 @@ describe("the bell", () => {
 	});
 });
 
-describe("email preferences", () => {
+describe("preferences", () => {
+	const ALL = ["purchases", "selling", "followed_sellers", "want_list", "messages"];
+
 	it("[NOTIF-preferences] every category is on until the user turns one off", async () => {
-		expect(await readEmailOff(db, "ash")).toEqual(new Set());
-		await saveEmailPreferences(db, "ash", ["purchases", "messages", "made_up"], 1);
-		expect(await readEmailOff(db, "ash")).toEqual(new Set(["selling", "followed_sellers", "want_list"]));
-		await saveEmailPreferences(
-			db,
-			"ash",
-			["purchases", "selling", "followed_sellers", "want_list", "messages"],
-			2,
+		expect(await readPreferences(db, "ash")).toEqual({ emailOff: new Set(), pushOff: new Set() });
+		await savePreferences(db, "ash", ["purchases", "messages", "made_up"], null, 1);
+		expect((await readPreferences(db, "ash")).emailOff).toEqual(
+			new Set(["selling", "followed_sellers", "want_list"]),
 		);
-		expect(await readEmailOff(db, "ash")).toEqual(new Set());
+		await savePreferences(db, "ash", ALL, null, 2);
+		expect((await readPreferences(db, "ash")).emailOff).toEqual(new Set());
+	});
+
+	it("[PUSH-preferences] push is chosen apart from email, and kept by a form that didn't offer it", async () => {
+		await savePreferences(db, "ash", ALL, ["messages"], 1);
+		const off = new Set(["purchases", "selling", "followed_sellers", "want_list"]);
+		expect(await readPreferences(db, "ash")).toEqual({ emailOff: new Set(), pushOff: off });
+		await savePreferences(db, "ash", [], null, 2);
+		expect(await readPreferences(db, "ash")).toEqual({ emailOff: new Set(ALL), pushOff: off });
 	});
 });

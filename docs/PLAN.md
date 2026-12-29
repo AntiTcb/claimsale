@@ -83,6 +83,10 @@ one giant post where every item is a photo and every claim is a comment.
 | D68 | **Control room details confirmed.** A seller is flagged after **3 overturned buyer-fault rescinds in 30 days** (older ones stop counting). Contests are 10 to 2,000 characters. A Pro seller's decision window is capped at **7 days**; they can ask an admin to approve a longer cap, up to 30 days. Suspected-fraud rescinds go straight to admin review, with no buyer contest. Admins can see account emails. Sellers **can't turn off** the verified-email requirement (D20 always applies). | 2026-11-17 |
 | D69 | **Unlisted sales alert only the people involved:** their buyers and seller get claim, invoice and rescind notifications as usual, but followers and want-list matches are never told about them (only public sales are announced). | 2026-11-18 |
 | D70 | **No SMS for now: phone verification is out.** Twilio Verify and the phone verification flow are removed from the code; selling needs **18+ and a verified email** for every seller, free or Pro (D55's phone part is paused). The `users.phone_e164` and `phone_verified_at` columns stay (expand/contract); dropping them would be a later contract migration. Revisit before phone verification returns. | 2026-11-19 |
+| D71 | **Discord posts:** scheduled, live, closed and item sold out, each optional. The seller turns posting on **per sale**, private sales included (title and link only). | 2026-12-28 |
+| D72 | **A promoted buyer's invoice follows auto-send:** when automatic rescind passes an item on, the next buyer's invoice is sent at once if the sale has auto-send at close on; otherwise it stays a draft. | 2026-12-28 |
+| D73 | **Failed Pro renewal: 7 days of grace.** The account keeps Pro for 7 days after the failed renewal, with a notice to update the card. | 2026-12-28 |
+| D74 | **Sellers can answer an item question with photos and video**, since buyers often want a specific shot or a clip of the condition. Free and Pro alike. Per answer: up to 10 photos and 5 videos, each video up to 60 seconds and 100 MB (the most Cloudflare accepts in one request). | 2026-12-29 |
 
 The detailed behavior spec for claims, offers, take-backs and invoices lives in
 [`STATE_MACHINES.md`](./STATE_MACHINES.md).
@@ -231,6 +235,9 @@ Any account can be both a buyer and a seller.
 ### Q&A
 - A threaded comment area per item. The seller's answers are highlighted.
 - Separate from claims, so "is this still available?" never counts as a claim.
+- The seller can add photos and videos to an answer (D74). They aren't item photos: they don't count
+  toward the photo limit and skip the duplicate check (D63); a reported answer shows them to the admin.
+- Rules: STATE_MACHINES §10, `QA-*`.
 
 ### TCG catalog and item model (D59, D60)
 
@@ -696,11 +703,18 @@ invoices         id, sale_id, buyer_id, status, subtotal_cents, shipping_cents,
 invoice_lines    id, invoice_id, entry_id, description, amount_cents, refund_owed
 
 comments         id, item_id, user_id, parent_id, body, created_at, deleted_at
+comment_media    id, item_id, uploader_id, comment_id (null until posted), kind ('photo'|'video'),
+                 r2_key, content_type, bytes, width, height, duration_ms, created_at
 
 follows          follower_id, seller_id
 blocks           seller_id, blocked_user_id, reason
 notifications    id, user_id, type, payload JSON, read_at, created_at
-push_subscriptions  id, user_id, endpoint, keys JSON
+push_subscriptions  id, user_id, session_id, endpoint, p256dh, auth, created_at
+                 -- notifications gain: push_status, push_due_at
+                 -- notification_preferences gains: push_off JSON
+discord_webhooks seller_id, webhook_id, token, events JSON, broken_at
+discord_posts    key, sale_id, item_id, event, status, attempts, due_at
+                 -- sales gain: discord_posts (off unless the seller turns it on)
 audit_log        id, sale_id, item_id, actor_id, action, data JSON, created_at
 
 -- added for import/export (D57)
@@ -744,7 +758,10 @@ rescinds         id, entry_id, seller_id, buyer_id, reason_code, explanation,
                  contested_at, contest_text, resolved_by, resolved_fault, resolved_at, created_at
 feedback         id, invoice_id, from_user_id, to_user_id, rating, comment, created_at
 plans            id, name, limits JSON
-subscriptions    user_id, plan_id, stripe_customer_id, status, current_period_end
+subscriptions    user_id, plan_id, status, current_period_end -- admin grants only
+billing_customers      user_id, customer_id                 -- Stripe's cus_…
+billing_subscriptions  id (sub_…), user_id, plan_id, status, interval, current_period_end,
+                       cancel_at_period_end, past_due_since, pro_until, updated_at
 fees             id, invoice_id, seller_id, kind, amount_cents, status, created_at
 ```
 
@@ -771,11 +788,15 @@ Indexes: `items(sale_id, sort_order)`, `entries(item_id, status, amount_cents, c
 /sell/[saleId]/invoices/[id]    edit and send an invoice
 /sell/[saleId]/import           item import: upload, preview, confirm, results
 /sell/[saleId]/tracking-import  tracking re-import: upload, match, confirm
+/sell/blocks                    blocked buyers and the seller's history with them
+/sell/discord                   Discord webhook (Pro)
 /sell/exports                   export jobs and download links (24h)
 /me/addresses                   buyer address book
+/me/billing                     buy and manage Pro (Stripe Checkout and portal)
 
 /api/sales/[id]/live            WebSocket upgrade → SaleRoom DO
 /api/uploads                    presign or receive image uploads
+/api/answer-media               a seller's photo or video for a Q&A answer; /[id] serves it
 /og/s/[slug].png                dynamic share image (generated with Satori)
 ```
 

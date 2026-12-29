@@ -3,6 +3,7 @@ import { render } from "vitest-browser-svelte";
 import { page, type Locator } from "vitest/browser";
 import type { BuyerSummary, ControlItem, QueueEntry } from "#lib/control-room.ts";
 import ControlRoomItem from "./ControlRoomItem.svelte";
+import BuyerNotes from "./BuyerNotes.svelte";
 import Countdown from "./Countdown.svelte";
 
 const NOW = Date.UTC(2026, 10, 20, 12);
@@ -186,5 +187,31 @@ describe("ControlRoomItem", () => {
 			.toHaveTextContent("@misty offered $30.00; you countered $35.00. Expires in 23h 59m");
 		await expect.element(page.getByText("No open claims or offers.")).toBeVisible();
 		await expect.element(page.getByText("Withdraw Charizard")).toBeVisible();
+	});
+});
+
+describe("BuyerNotes", () => {
+	it("[REP-seller-history] opens to what went wrong in this seller's sales", async () => {
+		const history = {
+			completed: 2,
+			events: [
+				{ kind: "non_pay" as const, itemTitle: "Pikachu", saleTitle: "Fall sale", at: NOW },
+				{ kind: "pro_rescind" as const, itemTitle: "Mew", saleTitle: "Fall sale", at: NOW - 86_400_000 },
+			],
+		};
+		await render(BuyerNotes, { buyer: { ...buyers["ash"]!, history } });
+		await page.getByText(/^2 completed with you · 1 problem · 1 Pro rescind/).click();
+		await expect.element(page.getByTestId("buyer-history")).toBeVisible();
+		expect(text(page.getByRole("listitem").first())).toContain("Didn't pay: Pikachu, Fall sale");
+	});
+
+	it("[BLOCK-seller-list] offers to block, or to unblock someone already blocked", async () => {
+		const view = await render(BuyerNotes, { buyer: buyers["ash"]! });
+		await page.getByText(/^No history with you/).click();
+		await expect.element(page.getByRole("button", { name: "Block @ash", exact: true })).toBeVisible();
+		await view.rerender({ buyer: { ...buyers["ash"]!, blocked: true } });
+		const unblock = page.getByRole("button", { name: "Unblock @ash" });
+		await expect.element(unblock).toBeVisible();
+		expect(unblock.element().closest("form")?.getAttribute("action")).toBe("?/unblock");
 	});
 });

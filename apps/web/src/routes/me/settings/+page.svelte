@@ -27,12 +27,13 @@
 			};
 		};
 
-	const RELATED = [
+	const RELATED = $derived([
+		...(data.proForSale ? [{ href: "/me/billing", label: "Pro", note: "Your plan, and what Pro adds" }] : []),
 		{ href: "/me/addresses", label: "Shipping addresses", note: "Where sellers ship your wins" },
 		{ href: "/me/notifications", label: "Notifications", note: "Claims, offers, invoices and messages" },
 		{ href: "/me/want-list", label: "Want list", note: "Get told when a card you want is listed" },
 		{ href: "/me/invoices", label: "Invoices", note: "What you owe and what's on its way" },
-	] as const;
+	]);
 
 	const card =
 		"rounded-xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/40";

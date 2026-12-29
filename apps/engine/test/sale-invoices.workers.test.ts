@@ -225,6 +225,58 @@ describe("invoices", () => {
 		]);
 	});
 
+	it("with auto-send on too, each promoted buyer is invoiced at once until the queue runs out; other drafts wait [SM-6-promoted-auto-send]", async () => {
+		const sale = await makeSale({
+			items: [{}, {}],
+			shipping: SHIPPING,
+			terms: { autoRescindOverdue: true, autoSendAtClose: true, reviewEveryClaim: true },
+			closesAt: Date.now() + 10 * DAY,
+		});
+		const [first, second, third, late] = [await addUser(), await addUser(), await addUser(), await addUser()];
+		const [wins] = [entryOf(await claim(sale, first)), await claim(sale, second), await claim(sale, third)];
+		const lateWin = entryOf(await claim(sale, late, sale.itemIds[1]));
+		const award = (itemId: string, entryId: string) =>
+			engine.awardEntry({ saleId: sale.saleId, itemId, entryId, sellerId: sale.sellerId });
+		value(await award(sale.itemIds[0]!, wins.id));
+		const at = Date.now();
+		await setClock(sale.saleId, at);
+		value(await engine.closeSale({ saleId: sale.saleId, sellerId: sale.sellerId }));
+		// Decided after the close: a draft that the promotions below must leave to the seller.
+		value(await award(sale.itemIds[1]!, lateWin.id));
+		const summary = async () =>
+			new Map(
+				(await invoicesOf(sale.saleId)).map((i) => [
+					i["buyer_id"],
+					i["status"] === "sent" ? i["due_at"] : i["status"],
+				]),
+			);
+
+		await setClock(sale.saleId, at + 48 * HOUR);
+		await runDurableObjectAlarm(stubFor(sale.saleId));
+		expect(await summary()).toEqual(
+			new Map<unknown, unknown>([
+				[first, "cancelled"],
+				[late, "draft"],
+				[second, at + 96 * HOUR],
+			]),
+		);
+
+		await setClock(sale.saleId, at + 96 * HOUR);
+		await runDurableObjectAlarm(stubFor(sale.saleId));
+		expect((await summary()).get(second)).toBe("cancelled");
+		expect((await summary()).get(third)).toBe(at + 144 * HOUR);
+
+		await setClock(sale.saleId, at + 144 * HOUR);
+		await runDurableObjectAlarm(stubFor(sale.saleId));
+		expect((await summary()).get(third)).toBe("cancelled");
+		expect((await summary()).get(late)).toBe("draft");
+		expect((await entriesOf(sale.itemIds[0]!)).map((e) => e["status"])).toEqual([
+			"rescinded",
+			"rescinded",
+			"rescinded",
+		]);
+	});
+
 	it("without auto-rescind, overdue only flags the invoice [SM-6-payment-deadline]", async () => {
 		const { sale, winner, invoiceId } = await closedSaleWithWinner({ backup: true });
 		const sentAt = Date.now();

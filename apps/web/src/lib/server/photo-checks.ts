@@ -12,6 +12,7 @@ type RpcResult<A> =
 /** The engine methods used here (the ENGINE service binding has them). */
 export interface PhotoRpc {
 	requestPhotoVerification(input: { imageId: string }): Promise<RpcResult<true>>;
+	requestCarriedPhotos(input: { saleId: string }): Promise<RpcResult<number>>;
 	reviewPhoto(input: {
 		imageId: string;
 		adminId: string;
@@ -40,6 +41,21 @@ export const requestPhotoCheck = (engine: PhotoRpc, imageId: string) =>
 		Effect.tapError((error) =>
 			Effect.logWarning("photo check not queued; the engine cron will retry").pipe(
 				Effect.annotateLogs({ image_id: imageId, error: error.message }),
+			),
+		),
+		Effect.orElseSucceed(() => false),
+	);
+
+/**
+ * Queues the photo copies of a relisted sale (SM-4.5-relist). Never fails the relist: the
+ * photos stay `pending` and the engine's cron picks them up.
+ */
+export const requestPhotoCopies = (engine: Pick<PhotoRpc, "requestCarriedPhotos">, saleId: string) =>
+	call(() => engine.requestCarriedPhotos({ saleId })).pipe(
+		Effect.as(true),
+		Effect.tapError((error) =>
+			Effect.logWarning("photo copies not queued; the engine cron will retry").pipe(
+				Effect.annotateLogs({ sale_id: saleId, error: error.message }),
 			),
 		),
 		Effect.orElseSucceed(() => false),

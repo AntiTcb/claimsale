@@ -78,6 +78,33 @@ test.describe("seller control room", () => {
 		await expect(queue.first()).toContainText("0 completed");
 		await expectAccessible();
 
+		// Blocking a claimant keeps the claim they made, stops new ones, and shows on the block list.
+		const second = queue.nth(1);
+		await second.getByText("No history with you").click();
+		await second.getByRole("button", { name: `Block @${misty.who.handle}` }).click();
+		await expect(page.getByRole("status")).toContainText("Blocked.");
+		await expect(queue).toHaveCount(2);
+		const refused = await misty.page.request.post(`/api/sales/${saleId}/entries`, {
+			data: { itemId, kind: "offer", amountCents: 5000 },
+		});
+		expect(refused.ok()).toBe(false);
+		expect(await refused.text()).toContain("blocked");
+		await page.goto("/sell/blocks");
+		const blocked = page.getByTestId("blocked-user");
+		await expect(blocked).toContainText(`@${misty.who.handle}`);
+		await expectAccessible();
+		await page.waitForLoadState("networkidle");
+		await blocked.getByRole("button", { name: "Unblock" }).click();
+		await expect(page.getByText("You haven't blocked anyone.")).toBeVisible();
+		await page.getByLabel("Handle").fill(`@${misty.who.handle}`);
+		await page.getByLabel("Note (optional)").fill("Slow to answer");
+		await page.getByRole("button", { name: "Block", exact: true }).click();
+		await expect(blocked).toContainText("Slow to answer");
+		await blocked.getByRole("button", { name: "Unblock" }).click();
+		await expect(blocked).toHaveCount(0);
+		await page.goto(`/sell/${saleId}/manage`);
+		await page.waitForLoadState("networkidle");
+
 		await page.getByRole("button", { name: `Award @${ash.who.handle}` }).click();
 		await expect(page.getByRole("status")).toHaveText("Awarded.");
 		await expect(page.getByTestId("winner")).toContainText(`@${ash.who.handle}`);

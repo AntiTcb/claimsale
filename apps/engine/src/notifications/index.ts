@@ -9,6 +9,8 @@
  * - `sale_events`       a committed batch from a SaleEngine (WS-E)
  * - `notify_deliver`    send the due emails of these notifications (fan-out chunks, message nudges)
  * - `notify_digest`     send a seller's digest (sent with a delay of SELLER_DIGEST_WINDOW)
+ * - `discord_deliver`   post a sale's news to its seller's Discord webhook (discord.ts)
+ * - `push_deliver`      push what is due to these users' devices (push.ts)
  * - `allowlist_invites` email a private sale's invite list (deferred from WS-A)
  *
  * A buyer's wins are never emailed on their own: the invoice email lists them, once the
@@ -21,6 +23,7 @@ import {
 	invoiceEmailCopy,
 	MESSAGE_EMAIL_DELAY,
 	notificationsForSaleEvents,
+	pushPlan,
 	referencedIds,
 	SELLER_DIGEST_WINDOW,
 	sellerDigest,
@@ -31,6 +34,9 @@ import { digestEmail, inviteEmail, notificationEmail } from "@claimsale/emails";
 import { Clock, Effect, Schema } from "effect";
 import { uuidv7 } from "uuidv7";
 import { Mailer } from "../mailer.ts";
+import type { VapidKeys } from "@block65/webcrypto-web-push";
+import { deliverDiscord, queueDiscordPosts, sweepDiscord } from "./discord.ts";
+import { deliverPushes, queuePushes, sweepPushes } from "./push.ts";
 import {
 	claimDigest,
 	claimDuePending,
@@ -44,6 +50,7 @@ import {
 	insertNotifications,
 	invoiceLinesFor,
 	loadInviteSale,
+	loadPostedComment,
 	loadPostedMessage,
 	loadSaleContext,
 	markFailed,
@@ -57,12 +64,15 @@ import {
 } from "./store.ts";
 
 export { NotifyDbError } from "./store.ts";
+export { testDiscord, type DiscordTestInput, type DiscordTestResult } from "./discord.ts";
 
 export interface NotifyDeps {
 	readonly db: D1Database;
 	readonly queue: Pick<Queue, "send" | "sendBatch">;
 	/** The web app's origin for links in email; empty gives site-relative links. */
 	readonly siteUrl: string;
+	/** Our web push keys; without them nothing is pushed and the pages don't offer it. */
+	readonly push?: VapidKeys | undefined;
 }
 
 const traceparent = Schema.optional(Schema.String);
@@ -93,7 +103,21 @@ export const AllowlistInvitesMessage = Schema.Struct({
 	traceparent,
 });
 
+export const DiscordDeliverMessage = Schema.Struct({
+	kind: Schema.Literal("discord_deliver"),
+	sale_id: Schema.String,
+	traceparent,
+});
+
+export const PushDeliverMessage = Schema.Struct({
+	kind: Schema.Literal("push_deliver"),
+	user_ids: Schema.Array(Schema.String),
+	traceparent,
+});
+
 export const NotificationQueueMessage = Schema.Union([
+	PushDeliverMessage,
+	DiscordDeliverMessage,
 	SaleEventsMessage,
 	NotifyDeliverMessage,
 	NotifyDigestMessage,
@@ -139,6 +163,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 			const recipient = people.get(draft.userId);
 			if (!recipient) continue;
 			const plan = emailPlan(draft.type, recipient, now, draft.holdForInvoice);
+			const push = deps.push ? pushPlan(draft.type, recipient, now, draft.holdForInvoice) : null;
 			rows.push({
 				id: uuidv7(),
 				userId: draft.userId,
@@ -147,6 +172,8 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 				dedupeKey: draft.dedupeKey,
 				emailStatus: plan.status,
 				emailDueAt: plan.status === "pending" ? (plan.dueAt ?? now) : plan.dueAt,
+				pushStatus: push?.status ?? null,
+				pushDueAt: push?.dueAt ?? null,
 				createdAt: now,
 			});
 		}
@@ -166,6 +193,7 @@ export const writeNotifications = (deps: NotifyDeps, drafts: readonly Notificati
 				),
 			);
 		}
+		yield* queuePushes(deps, inserted);
 		yield* Effect.logInfo("notifications written").pipe(
 			Effect.annotateLogs({ drafts: drafts.length, inserted: inserted.length, digests: batchedBy.size }),
 		);
@@ -389,6 +417,7 @@ export const handleSaleEvents = (deps: NotifyDeps, messageId: string, body: Sale
 		}
 		const due = yield* writeNotifications(deps, all);
 		yield* deliverOrQueue(deps, due);
+		yield* queueDiscordPosts(deps, body.events, context);
 		if (followUps.sendInvites) yield* requestInvites(deps.queue, context.sale.id);
 	}).pipe(Effect.annotateLogs({ sale_id: body.sale_id, events: body.events.length }));
 
@@ -399,6 +428,24 @@ export const MessagePostedInput = Schema.Struct({
 	messageId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
 });
 export type MessagePostedInput = typeof MessagePostedInput.Type;
+
+/** Emails this notification after MESSAGE_EMAIL_DELAY, unless it was read by then (MSG-email-unread). */
+const queueUnreadEmail = (deps: NotifyDeps, dedupeKey: string) =>
+	Effect.gen(function* () {
+		const ids = yield* Effect.tryPromise(() =>
+			deps.db
+				.prepare("SELECT id FROM notifications WHERE dedupe_key = ?1 AND email_status = 'pending'")
+				.bind(dedupeKey)
+				.all<{ id: string }>(),
+		);
+		if (ids.results.length === 0) return;
+		yield* Effect.tryPromise(() =>
+			deps.queue.send(
+				{ kind: "notify_deliver", ids: ids.results.map((r) => r.id) },
+				{ contentType: "json", delaySeconds: MESSAGE_EMAIL_DELAY / 1000 },
+			),
+		);
+	});
 
 /**
  * A new message: an in-app notification for the other side now, an email only if it is
@@ -426,20 +473,90 @@ export const messagePosted = (deps: NotifyDeps, input: unknown) =>
 				},
 			},
 		]);
-		const ids = yield* Effect.tryPromise(() =>
-			deps.db
-				.prepare("SELECT id FROM notifications WHERE dedupe_key = ?1 AND email_status = 'pending'")
-				.bind(`message:${messageId}`)
-				.all<{ id: string }>(),
-		);
-		if (ids.results.length > 0) {
-			yield* Effect.tryPromise(() =>
-				deps.queue.send(
-					{ kind: "notify_deliver", ids: ids.results.map((r) => r.id) },
-					{ contentType: "json", delaySeconds: MESSAGE_EMAIL_DELAY / 1000 },
-				),
-			);
+		yield* queueUnreadEmail(deps, `message:${messageId}`);
+		return true;
+	});
+
+// ---------------------------------------------------------------------------
+// Item Q&A (the web Worker stores the comments)
+
+export const CommentPostedInput = Schema.Struct({
+	commentId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+});
+export type CommentPostedInput = typeof CommentPostedInput.Type;
+
+/**
+ * A question or an answer was posted: tells the seller (in their digest) and whoever asked
+ * (like a message: email only if still unread later), but never the author.
+ *
+ * @spec QA-notify
+ */
+export const commentPosted = (deps: NotifyDeps, input: unknown) =>
+	Effect.gen(function* () {
+		const { commentId } = yield* Schema.decodeUnknownEffect(CommentPostedInput)(input);
+		const comment = yield* loadPostedComment(deps.db, commentId);
+		if (!comment) return false;
+		const { authorId, askerId, sellerId, ...about } = comment;
+		const answerKey = `comment:${commentId}:asker`;
+		const drafts: NotificationDraft[] = [];
+		if (authorId !== sellerId) {
+			drafts.push({
+				userId: sellerId,
+				type: "seller_new_question",
+				dedupeKey: `comment:${commentId}:seller`,
+				payload: about,
+			});
 		}
+		if (askerId !== null && askerId !== authorId) {
+			drafts.push({
+				userId: askerId,
+				type: "question_answered",
+				dedupeKey: answerKey,
+				payload: { ...about, fromSeller: authorId === sellerId ? 1 : 0 },
+			});
+		}
+		yield* writeNotifications(deps, drafts);
+		yield* queueUnreadEmail(deps, answerKey);
+		return true;
+	});
+
+// ---------------------------------------------------------------------------
+// Pro billing (the web Worker talks to Stripe)
+
+export const ProPaymentFailedInput = Schema.Struct({
+	subscriptionId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+});
+export type ProPaymentFailedInput = typeof ProPaymentFailedInput.Type;
+
+/**
+ * A Pro renewal failed: asks its owner to update their card, once per failed renewal.
+ *
+ * @spec BILL-grace
+ */
+export const proPaymentFailed = (deps: NotifyDeps, input: unknown) =>
+	Effect.gen(function* () {
+		const { subscriptionId } = yield* Schema.decodeUnknownEffect(ProPaymentFailedInput)(input);
+		const failed = yield* Effect.tryPromise(() =>
+			deps.db
+				.prepare(
+					"SELECT user_id, past_due_since FROM billing_subscriptions WHERE id = ?1 AND past_due_since IS NOT NULL",
+				)
+				.bind(subscriptionId)
+				.first<{ user_id: string; past_due_since: number }>(),
+		);
+		if (!failed) return false;
+		const due = yield* writeNotifications(deps, [
+			{
+				userId: failed.user_id,
+				type: "pro_payment_failed",
+				dedupeKey: `billing:${subscriptionId}:${failed.past_due_since}`,
+				payload: {},
+			},
+		]);
+		if (due.length > 0)
+			yield* Effect.tryPromise(() =>
+				deps.queue.send({ kind: "notify_deliver", ids: due }, { contentType: "json" }),
+			);
 		return true;
 	});
 
@@ -526,6 +643,10 @@ function programFor(
 			return deliver(deps, body.ids);
 		case "notify_digest":
 			return sendDigest(deps, body.user_id);
+		case "discord_deliver":
+			return deliverDiscord(deps, body.sale_id);
+		case "push_deliver":
+			return deliverPushes(deps, body.user_ids);
 		case "allowlist_invites":
 			return sendInvites(deps, body.sale_id).pipe(
 				Effect.flatMap((r) => (r.failed > 0 ? Effect.fail(new Error("some invites failed")) : Effect.void)),
@@ -564,6 +685,8 @@ export const sweepNotifications = (deps: NotifyDeps) =>
 		const users = yield* dueDigestUsers(deps.db, now, SWEEP_LIMIT);
 		let digests = 0;
 		for (const userId of users) if (yield* sendDigest(deps, userId)) digests++;
+		yield* sweepDiscord(deps);
+		yield* sweepPushes(deps);
 		yield* Effect.logInfo("notification sweep").pipe(Effect.annotateLogs({ ...emails, digests }));
 		return { ...emails, digests };
 	});

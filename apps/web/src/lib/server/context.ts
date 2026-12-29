@@ -1,6 +1,7 @@
 import { createDb, type Db } from "@claimsale/db";
 import { env } from "cloudflare:workers";
 import { authSecret, createAuth, type Auth } from "./auth.ts";
+import { makeBilling, type Billing } from "./billing.ts";
 import { rpcEngine, type Engine } from "./engine.ts";
 import type { ImageStore } from "./images.ts";
 import { invoiceCommands, type InvoiceCommands } from "./invoices.ts";
@@ -18,6 +19,8 @@ type OptionalSecret =
 	| "DISCORD_CLIENT_ID"
 	| "DISCORD_CLIENT_SECRET"
 	| "TURNSTILE_SECRET_KEY"
+	| "STRIPE_SECRET_KEY"
+	| "STRIPE_WEBHOOK_SECRET"
 	| "STAGING_OWNER_EMAIL"
 	| "STAGING_OWNER_PASSWORD";
 
@@ -83,6 +86,14 @@ export function turnstile(): TurnstileConfig | undefined {
 export function stagingOwner(): StagingOwner | undefined {
 	return stagingOwnerConfig(env.APP_ENV, optional("STAGING_OWNER_EMAIL"), optional("STAGING_OWNER_PASSWORD"));
 }
+
+/** Stripe Billing (S19), or undefined while a key is missing: then Pro can't be bought (BILL-off). */
+export function billing(): Billing | undefined {
+	billingInstance ??= makeBilling(optional("STRIPE_SECRET_KEY"), optional("STRIPE_WEBHOOK_SECRET"));
+	return billingInstance;
+}
+/** One per isolate, so its copy of the price list is reused. */
+let billingInstance: Billing | undefined;
 
 export function discordConfigured(): boolean {
 	return optional("DISCORD_CLIENT_ID") !== undefined && optional("DISCORD_CLIENT_SECRET") !== undefined;

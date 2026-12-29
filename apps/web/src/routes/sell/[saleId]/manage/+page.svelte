@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import BuyerNotes from "#lib/components/BuyerNotes.svelte";
 	import ControlRoomItem from "#lib/components/ControlRoomItem.svelte";
-	import { buyerLabel, describeRecord, PHASE_LABELS, RESCIND_REASON_LABELS } from "#lib/control-room.ts";
+	import { buyerLabel, PHASE_LABELS, RESCIND_REASON_LABELS } from "#lib/control-room.ts";
 	import type { PageProps } from "./$types";
 	import { useDates } from "#lib/time-zone.svelte.ts";
 
@@ -45,9 +46,7 @@
 						<strong>{buyerLabel(buyer)}</strong> wants to give back <strong>{request.itemTitle}</strong>
 						<span class="text-sm text-zinc-600 dark:text-zinc-400">· {fmt(request.createdAt)}</span>
 					</p>
-					{#if buyer}<p class="text-xs text-zinc-600 dark:text-zinc-400">
-							{describeRecord(buyer.record)}
-						</p>{/if}
+					{#if buyer}<BuyerNotes {buyer} {enhance} />{/if}
 					{#if request.reason}<p class="mt-1 text-sm">“{request.reason}”</p>{/if}
 					<div class="mt-2 flex gap-2">
 						<form method="POST" action="?/approveTakeback" use:enhance>

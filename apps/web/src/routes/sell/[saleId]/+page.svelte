@@ -46,12 +46,44 @@
 	<title>{sale.title} · Your sales · ClaimSale</title>
 </svelte:head>
 
+{#snippet discord()}
+	{#if data.tier === "pro"}
+		<div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="sale-discord">
+			{#if data.discord.connected}
+				<span
+					>{data.discord.on
+						? "News about this sale is posted to your Discord."
+						: "This sale isn't posted to your Discord."}</span
+				>
+				<form method="POST" action="?/discord" use:enhance>
+					<input type="hidden" name="on" value={String(!data.discord.on)} />
+					<button type="submit" class="cursor-pointer font-medium underline"
+						>{data.discord.on ? "Stop posting" : "Post it to Discord"}</button
+					>
+				</form>
+			{:else}
+				<a href="/sell/discord" class="underline">Connect Discord to post news about this sale</a>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 <section class="page-wide grid gap-10 py-8 md:grid-cols-2">
 	<div>
 		<h1 class="text-lg font-semibold">Publishing</h1>
 		{#if message}
 			<p role="alert" class="mt-3 rounded-md bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
 				{message}
+			</p>
+		{/if}
+
+		{#if data.copied && sale.status === "draft" && !form}
+			<p
+				role="status"
+				class="mt-3 rounded-md bg-green-50 p-3 text-green-800 dark:bg-green-950 dark:text-green-200"
+			>
+				This is a new draft with {data.copied === "unsold" ? "the items that didn't sell" : "the same items"}.
+				Their photos are being copied; check the details and prices, then publish it.
 			</p>
 		{/if}
 
@@ -80,6 +112,7 @@
 					<li>{data.activeOtherSales} of {data.caps.sales} sales already scheduled or live</li>
 				{/if}
 			</ul>
+			{@render discord()}
 			<form method="POST" action="?/publish" use:enhance class="mt-4 flex flex-col gap-4">
 				<input type="hidden" name="tzOffset" value={tzOffset} />
 				<fieldset class="flex flex-col gap-2">
@@ -136,8 +169,10 @@
 					>Back to draft</button
 				>
 			</form>
+			{@render discord()}
 		{:else if sale.status === "live"}
 			<p class="mt-3" role="status">Live until {fmt(sale.closesAt)}.</p>
+			{@render discord()}
 		{:else}
 			<p class="mt-3">
 				{sale.status === "closed"
@@ -164,6 +199,29 @@
 			closesAt={sale.closesAt}
 			items={data.textExport.items}
 		/>
+
+		{#if data.itemCount > 0}
+			<section class="mt-10" aria-labelledby="again-title">
+				<h2 id="again-title" class="text-lg font-semibold">Sell again</h2>
+				<p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+					Starts a new draft with copies of the items, their photos and this sale's terms.
+				</p>
+				<div class="mt-3 flex flex-wrap gap-2">
+					{#if data.unsold > 0}
+						<form method="POST" action="?/relist">
+							<button class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
+								>Relist {data.unsold} unsold item{data.unsold === 1 ? "" : "s"}</button
+							>
+						</form>
+					{/if}
+					<form method="POST" action="?/duplicate">
+						<button class="rounded-md border border-zinc-400 px-4 py-2 dark:border-zinc-600"
+							>Duplicate this sale</button
+						>
+					</form>
+				</div>
+			</section>
+		{/if}
 
 		{#if sale.status === "draft"}
 			<form method="POST" action="?/delete" class="mt-10">

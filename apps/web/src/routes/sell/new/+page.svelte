@@ -21,6 +21,23 @@
 	</p>
 	<form method="POST" class="mt-6 flex flex-col gap-5" novalidate>
 		<SaleDetailsFields {values} errors={form?.errors ?? {}} canUsePrivate={data.canUsePrivate} />
+		{#if data.presets.length > 0}
+			<div class="flex flex-col gap-1">
+				<label for="field-presetId" class="text-sm font-medium">Shipping and payment preset</label>
+				<select
+					id="field-presetId"
+					name="presetId"
+					class="rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+				>
+					<option value="">None</option>
+					{#each data.presets as preset (preset.id)}
+						<option value={preset.id} selected={form ? form.presetId === preset.id : preset.isDefault}
+							>{preset.name}</option
+						>
+					{/each}
+				</select>
+			</div>
+		{/if}
 		<button
 			type="submit"
 			class="self-start rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"

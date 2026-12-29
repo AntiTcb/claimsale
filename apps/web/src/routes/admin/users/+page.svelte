@@ -117,8 +117,19 @@
 			{/if}
 
 			<h3 class="mt-4 font-semibold">Pro</h3>
+			{#if d.paid.length > 0}
+				<ul class="text-sm" aria-label="Paid subscriptions">
+					{#each d.paid as sub, i (i)}
+						<li>
+							{sub.planName} · paid, {sub.status} · period ends {sub.currentPeriodEnd === null
+								? "—"
+								: fmt(sub.currentPeriodEnd)}
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			{#if d.grants.length === 0}
-				<p class="text-sm">No subscriptions.</p>
+				<p class="text-sm">No grants.</p>
 			{:else}
 				<ul class="text-sm">
 					{#each d.grants as grant (grant.planId)}

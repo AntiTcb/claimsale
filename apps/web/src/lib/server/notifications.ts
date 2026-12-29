@@ -109,32 +109,42 @@ export async function markConversationNotificationsRead(
 		);
 }
 
-/** The categories the user turned email off for. */
-export async function readEmailOff(db: Db, userId: string): Promise<Set<NotificationCategory>> {
+/** The categories the user turned email and web push off for. */
+export async function readPreferences(
+	db: Db,
+	userId: string,
+): Promise<{ emailOff: Set<NotificationCategory>; pushOff: Set<NotificationCategory> }> {
 	const row = await db
-		.select({ emailOff: notificationPreferences.emailOff })
+		.select({ emailOff: notificationPreferences.emailOff, pushOff: notificationPreferences.pushOff })
 		.from(notificationPreferences)
 		.where(eq(notificationPreferences.userId, userId))
 		.get();
-	return parseEmailOff(row?.emailOff ?? []);
+	return { emailOff: parseEmailOff(row?.emailOff ?? []), pushOff: parseEmailOff(row?.pushOff ?? []) };
 }
 
+const without = (on: ReadonlySet<string>) => NOTIFICATION_CATEGORIES.filter((c) => !on.has(c));
+
 /**
- * Saves which categories get email; unknown names are ignored.
+ * Saves which categories get email, and web push when the form offered it (`pushOn`); unknown
+ * names are ignored.
  *
  * @spec NOTIF-preferences
+ * @spec PUSH-preferences
  */
-export async function saveEmailPreferences(
+export async function savePreferences(
 	db: Db,
 	userId: string,
 	emailOn: Iterable<string>,
+	pushOn: Iterable<string> | null,
 	now: Millis,
-): Promise<Set<NotificationCategory>> {
-	const on = new Set(emailOn);
-	const off = NOTIFICATION_CATEGORIES.filter((c) => !on.has(c));
+): Promise<void> {
+	const changed = {
+		emailOff: without(new Set(emailOn)),
+		...(pushOn && { pushOff: without(new Set(pushOn)) }),
+		updatedAt: now,
+	};
 	await db
 		.insert(notificationPreferences)
-		.values({ userId, emailOff: off, updatedAt: now })
-		.onConflictDoUpdate({ target: notificationPreferences.userId, set: { emailOff: off, updatedAt: now } });
-	return new Set(off);
+		.values({ userId, ...changed })
+		.onConflictDoUpdate({ target: notificationPreferences.userId, set: changed });
 }

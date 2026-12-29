@@ -74,6 +74,6 @@ describe(`a sale with ${ITEMS} items`, () => {
 	});
 
 	it("opens in the control room", async () => {
-		expect((await loadControlRoom(db, saleId)).items).toHaveLength(ITEMS);
+		expect((await loadControlRoom(db, saleId, pro.id)).items).toHaveLength(ITEMS);
 	});
 });

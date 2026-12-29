@@ -104,12 +104,16 @@ export interface PendingPhoto {
 	readonly item_id: string | null;
 	readonly r2_key: string;
 	readonly status: string;
+	/** The seller's photo this one repeats (SM-4.5-relist); its file still has to be copied. */
+	readonly copied_from_image_id: string | null;
 }
 
 export const loadPhoto = (db: D1Database, imageId: string) =>
 	d1("load photo", () =>
 		db
-			.prepare("SELECT id, seller_id, sale_id, item_id, r2_key, status FROM item_images WHERE id = ?")
+			.prepare(
+				"SELECT id, seller_id, sale_id, item_id, r2_key, status, copied_from_image_id FROM item_images WHERE id = ?",
+			)
 			.bind(imageId)
 			.first<PendingPhoto>(),
 	);
@@ -194,6 +198,56 @@ export const saveVerdict = (
 		]),
 	);
 };
+
+/** Where a carried-over photo's file is: the same seller's photo, as long as it is still approved. */
+export const carriedSource = (db: D1Database, photo: PendingPhoto) =>
+	d1("load carried source", () =>
+		db
+			.prepare(
+				"SELECT id, r2_key, content_type FROM item_images WHERE id = ? AND seller_id = ? AND status = 'approved'",
+			)
+			.bind(photo.copied_from_image_id, photo.seller_id)
+			.first<{ id: string; r2_key: string; content_type: string }>(),
+	);
+
+/**
+ * Approves a carried-over photo with its source's hashes: the file is the same one we
+ * already approved, so an admin's decision on it isn't asked for again. False when the
+ * source was never hashed; the photo is then checked like any upload.
+ *
+ * @spec IMG-own-reuse
+ */
+export const approveCarried = (db: D1Database, photo: PendingPhoto, sourceId: string, now: number) =>
+	d1("approve carried photo", () =>
+		db.batch([
+			db
+				.prepare(
+					`INSERT INTO image_hashes (image_id, seller_id, sale_id, item_id, dhash, phash,
+						d0, d1, d2, d3, p0, p1, p2, p3, decision, reason, created_at, decided_at, decided_by)
+					SELECT ?1, seller_id, ?2, ?3, dhash, phash, d0, d1, d2, d3, p0, p1, p2, p3, 'approved', NULL, ?4, ?4, 'system'
+					FROM image_hashes WHERE image_id = ?5 AND decision = 'approved'
+					ON CONFLICT (image_id) DO NOTHING`,
+				)
+				.bind(photo.id, photo.sale_id, photo.item_id, now, sourceId),
+			db
+				.prepare(
+					`UPDATE item_images SET status = 'approved', verified_at = ?1 WHERE id = ?2 AND status = 'pending'
+						AND EXISTS (SELECT 1 FROM image_hashes WHERE image_id = ?2 AND decision = 'approved') RETURNING id`,
+				)
+				.bind(now, photo.id),
+		]),
+	).pipe(Effect.map(([, updated]) => (updated?.results.length ?? 0) > 0));
+
+/** The photos of a relisted sale whose files still have to be copied. */
+export const pendingCarried = (db: D1Database, saleId: string) =>
+	d1("pending carried photos", () =>
+		db
+			.prepare(
+				"SELECT id FROM item_images WHERE sale_id = ? AND status = 'pending' AND copied_from_image_id IS NOT NULL",
+			)
+			.bind(saleId)
+			.all<{ id: string }>(),
+	).pipe(Effect.map(({ results }) => results.map((r) => r.id)));
 
 /** A photo that couldn't be decoded: rejected, with nothing to hash. */
 export const rejectUnreadable = (db: D1Database, photo: PendingPhoto, now: number) =>

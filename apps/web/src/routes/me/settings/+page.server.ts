@@ -2,7 +2,7 @@ import { validateDisplayName, validateFacebookUrl, validateHandle } from "@claim
 import { fail, redirect } from "@sveltejs/kit";
 import { defaultMarketPercent, setDefaultMarketPercent } from "#lib/server/catalog.ts";
 import { dropSessionCache } from "#lib/server/auth.ts";
-import { auth, db } from "#lib/server/context.ts";
+import { auth, billing, db } from "#lib/server/context.ts";
 import { type FormErrors, authErrorMessage, field, fieldError } from "#lib/server/forms.ts";
 import { isHandleAvailable, isUniqueViolation, updateProfile } from "#lib/server/users.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -11,6 +11,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!locals.user) redirect(303, `/login?next=${encodeURIComponent(url.pathname)}`);
 	const user = locals.user;
 	return {
+		/** Whether Pro can be bought here (BILL-off). */
+		proForSale: billing() !== undefined,
 		/** The highlighted % of market button (D64). */
 		defaultMarketPercent: await defaultMarketPercent(db(), user.id),
 		profile: {
