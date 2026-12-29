@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatCents } from "@claimsale/core";
 	import { enhance } from "$app/forms";
+	import InvoiceFeedback from "#lib/components/InvoiceFeedback.svelte";
 	import InvoiceLines from "#lib/components/InvoiceLines.svelte";
 	import TrackingNumber from "#lib/components/TrackingNumber.svelte";
 	import { addressLines, INVOICE_STATUS_LABELS } from "#lib/invoice-labels.ts";
@@ -19,7 +20,7 @@
 	const defaultAddress = $derived(data.addresses.find((a) => a.isDefault)?.id ?? data.addresses[0]?.id ?? "");
 	const fieldClass =
 		"rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
-	const button = "rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900";
+	const button = "rounded-md bg-brand px-4 py-2 text-on-brand";
 </script>
 
 <svelte:head>
@@ -93,8 +94,12 @@
 									value={option.id}
 									checked={values ? values.shippingOptionId === option.id : i === 0}
 								/>
-								{option.label} · {formatCents(option.priceCents)}{option.tracked ? " · tracked" : ""}
-								· total {formatCents(invoice.subtotalCents + option.priceCents + invoice.adjustmentCents)}
+								{option.label} · {option.priceCents === 0
+									? "free"
+									: formatCents(option.priceCents)}{option.tracked ? " · tracked" : ""}
+								· total {formatCents(
+									Math.max(0, invoice.subtotalCents + option.priceCents + invoice.adjustmentCents),
+								)}
 							</label>
 						{/each}
 					</fieldset>
@@ -153,6 +158,13 @@
 			</form>
 		{:else if invoice.status === "completed"}
 			<p class="mt-6" role="status">Completed. Thanks for confirming!</p>
+			{#if data.feedback}
+				<InvoiceFeedback
+					{...data.feedback}
+					other={invoice.seller.handle ? `@${invoice.seller.handle}` : "the seller"}
+					values={form && "feedback" in form ? form.feedback : null}
+				/>
+			{/if}
 		{/if}
 	{/if}
 </section>

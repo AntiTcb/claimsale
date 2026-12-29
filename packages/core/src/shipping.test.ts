@@ -94,3 +94,20 @@ describe("shipping menu [SM-6-shipping-menu]", () => {
 		expect(result).toEqual({ ok: true, value: SUGGESTED_SHIPPING });
 	});
 });
+
+describe("free over an amount [SM-6-free-shipping]", () => {
+	it("[SM-6-free-shipping] keeps the threshold in cents, refuses a bad one, and reads it back", () => {
+		const result = validateShippingMenu([{ ...row("Ground", "5", true, "g"), freeOver: "$75" }], newId);
+		expect(result).toEqual({
+			ok: true,
+			value: [{ id: "g", label: "Ground", priceCents: 500, tracked: true, freeOverCents: 7500 }],
+		});
+		expect(result.ok && shippingMenuFrom(result.value)).toEqual(result.ok && result.value);
+		for (const freeOver of ["0", "abc"]) {
+			const bad = validateShippingMenu([{ ...row("Ground", "5"), freeOver }], newId);
+			expect(bad.ok ? [] : bad.error.map((e) => e.field)).toEqual(["freeOver"]);
+		}
+		const stored = [{ id: "g", label: "G", priceCents: 5, tracked: true, freeOverCents: -1 }];
+		expect(shippingMenuFrom(stored)).toEqual([{ id: "g", label: "G", priceCents: 5, tracked: true }]);
+	});
+});

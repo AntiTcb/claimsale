@@ -13,6 +13,7 @@
 			readonly subtotalCents: number;
 			readonly shippingCents: number;
 			readonly adjustmentCents: number;
+			readonly adjustmentReason: string | null;
 			readonly totalCents: number;
 			readonly shippingOptionLabel: string | null;
 			readonly shippingOptionId: string | null;
@@ -51,11 +52,21 @@
 			<th scope="row" class="pr-4 font-normal"
 				>Shipping{#if invoice.shippingOptionLabel}{" "}<span>({invoice.shippingOptionLabel})</span>{/if}</th
 			>
-			<td class="text-right">{shippingChosen ? formatCents(invoice.shippingCents) : "Chosen when paying"}</td>
+			<td class="text-right"
+				>{!shippingChosen
+					? "Chosen when paying"
+					: invoice.shippingCents === 0
+						? "Free"
+						: formatCents(invoice.shippingCents)}</td
+			>
 		</tr>
 		{#if invoice.adjustmentCents !== 0}
 			<tr>
-				<th scope="row" class="pr-4 font-normal">Adjustment</th>
+				<th scope="row" class="pr-4 font-normal"
+					>{invoice.adjustmentCents < 0 ? "Discount" : "Extra charge"}{#if invoice.adjustmentReason}{" "}<span
+							>({invoice.adjustmentReason})</span
+						>{/if}</th
+				>
 				<td class="text-right"
 					>{invoice.adjustmentCents < 0 ? "−" : ""}{formatCents(Math.abs(invoice.adjustmentCents))}</td
 				>

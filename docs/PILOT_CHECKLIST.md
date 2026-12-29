@@ -185,9 +185,9 @@ answers its own "OK to proceed?" with yes. It prints a bookmark that undoes the 
         `toLocaleString` in the Worker (UTC), and hydration keeps that text. Seen on
         `/browse` ("opens 11:09 PM" for 6:09 PM EST), the buyer's invoice deadline ("Pay by
         … 11:10 PM") and the seller's invoice timeline. The same pages show local time after
-        a form action re-renders them. About 20 files format dates this way. Fix before the pilot.
+        a form action re-renders them. About 20 files format dates this way. Fixed in #37.
       - The sale header kept "Scheduled" and "Preview. Claims open …" after go-live, while the
-        grid below said "Live" (until reload).
+        grid below said "Live" (until reload). Fixed: the header follows the grid's socket.
       - A buyer who has won an item still sees "Claim as backup" on it.
       - On `/me/invoices`, only the sale title is a link, not the invoice row.
       - Signup flags a handle with a hyphen only after submitting (400). The hint above the field

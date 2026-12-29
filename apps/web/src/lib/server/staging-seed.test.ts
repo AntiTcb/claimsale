@@ -43,6 +43,19 @@ let engine: Engine;
 let fetchArt: ReturnType<typeof vi.fn<SeedDeps["fetchArt"]>>;
 let counter: number;
 
+/** Moves a sale between statuses like the engine: only from the status the command expects. */
+async function settle(saleId: string, from: "live" | "scheduled", to: "closed" | "draft") {
+	const moved = await db
+		.update(sales)
+		.set({ status: to })
+		.where(and(eq(sales.id, saleId), eq(sales.status, from)))
+		.returning()
+		.get();
+	return moved
+		? ok({ status: to, liveAt: moved.liveAt, closesAt: moved.closesAt })
+		: reject("invalid_status", `The sale isn't ${from}`);
+}
+
 /** Does what the SaleEngine does to D1 on publish, without the photo or timing checks. */
 function fakeEngine(): Engine {
 	return {
@@ -56,8 +69,8 @@ function fakeEngine(): Engine {
 				.where(eq(sales.id, request.saleId));
 			return ok({ status, liveAt, closesAt: request.closesAt });
 		},
-		unpublish: async () => reject("unused", "unused"),
-		close: async () => reject("unused", "unused"),
+		unpublish: ({ saleId }) => settle(saleId, "scheduled", "draft"),
+		close: ({ saleId }) => settle(saleId, "live", "closed"),
 	};
 }
 
@@ -188,6 +201,41 @@ describe("seedStagingSales", () => {
 			scheduled: "kept",
 			unlisted: "created",
 		});
+	});
+
+	it("[STAGING-seed-sales] leaves one open sale per slot: a replaced one is closed (regression)", async () => {
+		const { sellerId } = await seedStagingSales(deps());
+		const open = async () =>
+			(await openSales(sellerId)).filter((s) => s.status === "live" || s.status === "scheduled");
+		// Three days on the scheduled sale went live; its slot gets a new scheduled one.
+		now += 3 * DAY + 1;
+		await db.update(sales).set({ status: "live" }).where(eq(sales.status, "scheduled"));
+		await seedStagingSales(deps());
+		expect((await open()).map((s) => s.title).toSorted()).toEqual(SEED_SLOTS.map((s) => s.title).toSorted());
+
+		// Extra sales an older seed left behind go on the next run, even when every slot is kept.
+		const kept = (await open()).find((s) => s.status === "scheduled")!;
+		for (const [n, status] of (["live", "scheduled"] as const).entries())
+			await db.insert(sales).values({
+				...kept,
+				id: `extra${n}`,
+				slug: `seed-scheduled-extra${n}`,
+				status,
+				timestampImageId: null,
+				closesAt: kept.closesAt! - 1,
+			});
+		const report = await seedStagingSales(deps());
+		expect(report.slots.every((s) => s.action === "kept")).toBe(true);
+		expect(await open()).toHaveLength(SEED_SLOTS.length);
+	});
+
+	it("[STAGING-seed-sales] keeps the old sale open when its replacement fails", async () => {
+		const { sellerId } = await seedStagingSales(deps());
+		await db.update(sales).set({ status: "live" }).where(eq(sales.status, "scheduled"));
+		fetchArt.mockRejectedValue(new Error("artwork answered 503"));
+		const report = await seedStagingSales(deps());
+		expect(report.slots.find((s) => s.slot === "scheduled")).toMatchObject({ action: "failed" });
+		expect((await openSales(sellerId)).filter((s) => s.status === "live")).toHaveLength(SEED_SLOTS.length);
 	});
 
 	it("[STAGING-seed-sales] puts back a seller that was banned or unverified, and its Pro grant", async () => {

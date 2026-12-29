@@ -33,7 +33,7 @@
 		<legend class="sr-only">Theme</legend>
 		{#each THEMES as option (option)}
 			<label
-				class="flex cursor-pointer items-center gap-1.5 rounded-md text-zinc-600 transition-colors has-checked:bg-white has-checked:text-zinc-900 has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-blue-600 dark:text-zinc-400 dark:has-checked:bg-zinc-700 dark:has-checked:text-zinc-100 {compact
+				class="flex cursor-pointer items-center gap-1.5 rounded-md text-zinc-600 transition-colors has-checked:bg-white has-checked:text-zinc-900 has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand-ink dark:text-zinc-400 dark:has-checked:bg-zinc-700 dark:has-checked:text-zinc-100 {compact
 					? 'px-2 py-1 text-xs'
 					: 'px-3 py-1.5 text-sm'}"
 			>

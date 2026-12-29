@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DAY, HOUR } from "./common.ts";
 import {
 	addWin,
+	adjust,
+	ADJUSTMENT_REASON_MAX,
 	availableShipping,
 	complete,
 	confirmPaid,
@@ -13,6 +15,7 @@ import {
 	send,
 	ship,
 	subtotal,
+	SURCHARGE_MAX,
 	total,
 	trackingRequired,
 	type Invoice,
@@ -240,5 +243,61 @@ describe("rescinded lines", () => {
 		expect(
 			total(makeInvoice({ lines: [{ ...line("e", 500), refundOwed: false }], adjustmentCents: -900 })),
 		).toBe(0);
+	});
+});
+
+describe("adjustments [SM-6-adjustment]", () => {
+	it("[SM-6-adjustment] the seller discounts or charges extra on a draft, with a reason", () => {
+		const { invoice, events } = expectOk(adjust(draftWith(1000, 500), seller(), -300, "  Bundle   deal "));
+		expect(invoice).toMatchObject({ adjustmentCents: -300, adjustmentReason: "Bundle deal" });
+		expect(total(invoice)).toBe(1200);
+		expect(events).toEqual([{ type: "invoice_adjusted", fromCents: 0, toCents: -300, afterSend: false }]);
+		const charged = expectOk(adjust(invoice, seller(), 200, "Insurance")).invoice;
+		expect(total(charged)).toBe(1700);
+		const cleared = expectOk(adjust(charged, seller(), 0, "ignored")).invoice;
+		expect(cleared).toMatchObject({ adjustmentCents: 0, adjustmentReason: null });
+	});
+
+	it("[SM-6-adjustment] refuses anyone else, bad amounts, a missing reason and paid invoices", () => {
+		const draft = draftWith(1000);
+		expect(expectRejected(adjust(draft, buyer, -100, "x"))).toBe("not_allowed");
+		expect(expectRejected(adjust(draft, seller(), -1001, "x"))).toBe("invalid_adjustment");
+		expect(expectRejected(adjust(draft, seller(), SURCHARGE_MAX + 1, "x"))).toBe("invalid_adjustment");
+		expect(expectRejected(adjust(draft, seller(), -1.5, "x"))).toBe("invalid_adjustment");
+		expect(expectRejected(adjust(draft, seller(), -100, "  "))).toBe("invalid_adjustment");
+		const long = "x".repeat(ADJUSTMENT_REASON_MAX + 1);
+		expect(expectRejected(adjust(draft, seller(), -100, long))).toBe("invalid_adjustment");
+		expect(expectRejected(adjust(paidUp(1000), seller(), -100, "x"))).toBe("invalid_status");
+	});
+
+	it("[SM-6-adjustment] once sent, the total can only go down", () => {
+		const invoice = sent(1000);
+		expect(expectRejected(adjust(invoice, seller(), 100, "Oops"))).toBe("invalid_adjustment");
+		const lower = expectOk(adjust(invoice, seller(), -200, "Sorry"));
+		expect(lower.events[0]).toMatchObject({ afterSend: true });
+		expect(expectRejected(adjust(lower.invoice, seller(), 0, ""))).toBe("invalid_adjustment");
+		expect(expectOk(adjust(lower.invoice, seller(), -300, "More")).invoice.adjustmentCents).toBe(-300);
+	});
+
+	it("[SM-6-adjustment] removing a line shrinks a discount to what's left", () => {
+		const invoice = expectOk(adjust(draftWith(1000, 200), seller(), -900, "Deal")).invoice;
+		const { invoice: next } = expectOk(removeLine(invoice, "e0", false));
+		expect(next.adjustmentCents).toBe(-200);
+		expect(total(next)).toBe(0);
+	});
+});
+
+describe("free shipping [SM-6-free-shipping]", () => {
+	const menu = [{ id: "ground", label: "Ground", priceCents: 550, tracked: true, freeOverCents: 5000 }];
+	const pay = (invoice: Invoice) =>
+		expectOk(markBuyerPaid(invoice, buyer, menu, "ground", null, T0 + HOUR, RAW)).invoice;
+
+	it("[SM-6-free-shipping] is free from the threshold up, on the subtotal before any discount", () => {
+		expect(pay(sent(4999))).toMatchObject({ shippingCents: 550 });
+		expect(pay(sent(5000))).toMatchObject({ shippingCents: 0, shippingOptionId: "ground" });
+		const discounted = expectOk(adjust(sent(5000), seller(), -1000, "Deal")).invoice;
+		expect(total(pay(discounted))).toBe(4000);
+		expect(availableShipping(menu, 5000, "free")[0]!.priceCents).toBe(0);
+		expect(availableShipping(menu, 4999, "free")[0]!.priceCents).toBe(550);
 	});
 });

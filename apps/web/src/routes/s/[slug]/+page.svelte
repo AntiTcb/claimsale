@@ -1,22 +1,33 @@
 <script lang="ts">
+	import { formatCents, type LiveSale } from "@claimsale/core";
 	import { enhance } from "$app/forms";
 	import { invalidateAll } from "$app/navigation";
-	import Countdown from "#lib/components/Countdown.svelte";
 	import LiveSaleGrid from "#lib/components/LiveSaleGrid.svelte";
 	import MessageSellerButton from "#lib/components/MessageSellerButton.svelte";
 	import ReportButton from "#lib/components/ReportButton.svelte";
 	import SaleStatusBadge from "#lib/components/SaleStatusBadge.svelte";
+	import SaleStatusBanner from "#lib/components/SaleStatusBanner.svelte";
 	import TextField from "#lib/components/TextField.svelte";
 	import { PAYMENT_METHODS } from "#lib/listing-input.ts";
 	import type { PageProps } from "./$types";
-	import { useDates } from "#lib/time-zone.svelte.ts";
 	import { formatHours } from "#lib/dates.ts";
 
 	let { data, form }: PageProps = $props();
-	const dates = useDates();
 	const header = $derived(data.header);
-	const fmt = (ms: number) => dates(ms, "fullDateTime");
 	const methodName = (id: string) => PAYMENT_METHODS.find((m) => m.id === id)?.name ?? id;
+
+	/** The sale as the grid's socket last reported it, so the header follows go-live and close. */
+	let followed = $state.raw<{ saleId: string; sale: LiveSale; serverNow: number } | null>(null);
+	const sale = $derived(
+		followed && followed.saleId === data.saleId
+			? { ...followed.sale, serverNow: followed.serverNow }
+			: {
+					status: header.status,
+					liveAt: data.body?.liveAt ?? null,
+					closesAt: data.body?.closesAt ?? null,
+					serverNow: data.serverNow,
+				},
+	);
 </script>
 
 <svelte:head>
@@ -42,7 +53,7 @@
 	<header class="flex flex-col gap-2">
 		<div class="flex flex-wrap items-center gap-3">
 			<h1 class="text-2xl font-bold tracking-tight">{header.title}</h1>
-			<SaleStatusBadge status={header.status} liveAt={data.body?.liveAt ?? null} />
+			<SaleStatusBadge status={sale.status} liveAt={sale.liveAt} />
 			{#if data.timestampUrl}
 				<span
 					class="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-900 dark:bg-violet-950 dark:text-violet-100"
@@ -122,11 +133,7 @@
 					</p>{/if}
 				<form method="POST" action="?/unlock" class="mt-4 flex flex-col gap-3">
 					<TextField label="Sale password" name="password" type="password" autocomplete="off" required />
-					<button
-						type="submit"
-						class="self-start rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
-						>Unlock</button
-					>
+					<button type="submit" class="self-start rounded-md bg-brand px-4 py-2 text-on-brand">Unlock</button>
 				</form>
 			{/if}
 			{#if data.locked.allowlistEnabled}
@@ -143,30 +150,12 @@
 			{/if}
 		</div>
 	{:else if data.body}
-		{#if header.status === "scheduled" && data.body.liveAt}
-			<p class="mt-6 rounded-md bg-sky-50 p-3 text-sky-950 dark:bg-sky-950 dark:text-sky-100" role="status">
-				Preview. Claims open {fmt(data.body.liveAt)}.
-			</p>
-		{:else if header.status === "live" && data.body.closesAt}
-			<!-- The countdown stays outside the status, so it isn't read out every second. -->
-			<div class="mt-6 rounded-md bg-green-50 p-3 text-green-950 dark:bg-green-950 dark:text-green-100">
-				<span role="status">Live now. Closes {fmt(data.body.closesAt)}</span>
-				{#key data.body.closesAt}(<Countdown
-						deadline={data.body.closesAt}
-						serverNow={data.serverNow}
-						label="in"
-						endedLabel="closing now"
-						seconds
-					/>){/key}
-			</div>
-		{:else if header.status === "closed"}
-			<p
-				class="mt-6 rounded-md bg-zinc-100 p-3 text-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
-				role="status"
-			>
-				This sale has closed.
-			</p>
-		{/if}
+		<SaleStatusBanner
+			status={sale.status}
+			liveAt={sale.liveAt}
+			closesAt={sale.closesAt}
+			serverNow={sale.serverNow}
+		/>
 
 		{#if data.body.descriptionMd}
 			<p class="mt-4 whitespace-pre-line">{data.body.descriptionMd}</p>
@@ -179,6 +168,24 @@
 				<dd>{data.body.terms.paymentMethods.map(methodName).join(", ")}</dd>
 				<dt class="text-zinc-600 dark:text-zinc-400">Pay within</dt>
 				<dd>{formatHours(data.body.terms.paymentDeadlineHours)} of the invoice</dd>
+				{#if data.body.shipping.length > 0}
+					<dt class="text-zinc-600 dark:text-zinc-400">Shipping</dt>
+					<dd>
+						<ul>
+							{#each data.body.shipping as option (option.id)}
+								<li>
+									{option.label}: {option.priceCents === 0
+										? "free"
+										: formatCents(
+												option.priceCents,
+											)}{#if option.priceCents > 0 && option.freeOverCents !== undefined}, free from {formatCents(
+											option.freeOverCents,
+										)}{/if}
+								</li>
+							{/each}
+						</ul>
+					</dd>
+				{/if}
 				<dt class="text-zinc-600 dark:text-zinc-400">Ships to</dt>
 				<dd>{data.body.terms.shipsTo || "Ask the seller"}</dd>
 			</dl>
@@ -199,6 +206,7 @@
 					signedIn={data.signedIn}
 					isSeller={data.isSeller}
 					refresh={invalidateAll}
+					onsale={(saleId, sale, serverNow) => (followed = { saleId, sale, serverNow })}
 				/>
 			{/key}
 		{/if}

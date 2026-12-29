@@ -1,6 +1,7 @@
 import { error, fail } from "@sveltejs/kit";
 import { db } from "#lib/server/context.ts";
 import { listSales } from "#lib/server/discovery.ts";
+import { profileFeedback } from "#lib/server/feedback.ts";
 import { follow, followerCount, isFollowing, unfollow, userIdByHandle } from "#lib/server/follows.ts";
 import { field } from "#lib/server/forms.ts";
 import { fileReport } from "#lib/server/moderation.ts";
@@ -14,12 +15,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const userId = (await userIdByHandle(db(), params.handle))!;
 	const viewer = locals.user?.id ?? null;
 	// Their public sales that are live or coming up (DISC-public-only); unlisted ones stay unlisted.
-	const [live, upcoming] = await Promise.all([
+	const [live, upcoming, feedback] = await Promise.all([
 		listSales(db(), { order: "live", sellerIds: [userId], limit: 12 }),
 		listSales(db(), { order: "upcoming", sellerIds: [userId], limit: 12 }),
+		profileFeedback(db(), userId, viewer),
 	]);
 	return {
 		sales: [...live, ...upcoming],
+		feedback,
 		signedIn: viewer !== null,
 		profile: { ...profile, memberSince: profile.memberSince.getTime() },
 		// D41: follow a seller to hear about their new sales.

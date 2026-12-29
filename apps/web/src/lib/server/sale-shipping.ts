@@ -20,7 +20,7 @@ import { findSellerSale } from "./sales.ts";
 
 /**
  * The /sell/[saleId]/shipping page (WS-J): the sale's shipping menu (D15, `sales.shipping`
- * as `[{ id, label, priceCents, tracked }]`), the two invoice switches the engine reads
+ * as `[{ id, label, priceCents, tracked, freeOverCents? }]`), the two invoice switches the engine reads
  * from `sales.terms` (`autoSendAtClose`, D49; `autoRescindOverdue`, D13) and the seller's
  * payment handles (`seller_profiles.payment_handles`), which buyers see on invoices.
  */
@@ -122,6 +122,7 @@ export async function saveShippingSettings(
 					label: o.label,
 					priceCents: o.priceCents,
 					tracked: o.tracked,
+					...(o.freeOverCents === undefined ? {} : { freeOverCents: o.freeOverCents }),
 				})),
 				terms: {
 					...sale.terms,

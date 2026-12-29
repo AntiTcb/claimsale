@@ -47,6 +47,8 @@ export const NOTIFICATION_TYPES = [
 	"payment_confirmed",
 	"invoice_shipped",
 	"pro_payment_failed",
+	"invoice_adjusted",
+	"feedback_opened",
 	// Seller side (emailed as a digest)
 	"seller_new_claim",
 	"seller_new_offer",
@@ -56,6 +58,7 @@ export const NOTIFICATION_TYPES = [
 	"seller_rescind_contested",
 	"seller_rescind_resolved",
 	"seller_new_question",
+	"seller_feedback_opened",
 	// Discovery
 	"followed_sale_scheduled",
 	"followed_sale_live",
@@ -79,6 +82,8 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	payment_confirmed: "purchases",
 	invoice_shipped: "purchases",
 	pro_payment_failed: "purchases",
+	invoice_adjusted: "purchases",
+	feedback_opened: "purchases",
 	seller_new_claim: "selling",
 	seller_new_offer: "selling",
 	seller_decision_needed: "selling",
@@ -87,6 +92,7 @@ const CATEGORY: Readonly<Record<NotificationType, NotificationCategory>> = {
 	seller_rescind_contested: "selling",
 	seller_rescind_resolved: "selling",
 	seller_new_question: "selling",
+	seller_feedback_opened: "selling",
 	followed_sale_scheduled: "followed_sellers",
 	followed_sale_live: "followed_sellers",
 	want_list_match: "want_list",
@@ -209,7 +215,15 @@ export interface SaleEventContext {
 	};
 	readonly entries: ReadonlyMap<string, { readonly buyerId: UserId; readonly kind: "claim" | "offer" }>;
 	readonly items: ReadonlyMap<string, { readonly title: string; readonly soldOut?: boolean }>;
-	readonly invoices: ReadonlyMap<string, { readonly buyerId: UserId; readonly totalCents: number }>;
+	readonly invoices: ReadonlyMap<
+		string,
+		{
+			readonly buyerId: UserId;
+			readonly totalCents: number;
+			readonly adjustmentCents?: number;
+			readonly adjustmentReason?: string | null;
+		}
+	>;
 }
 
 /** Follow-up work a batch of events asks for, beyond direct notifications. */
@@ -352,7 +366,22 @@ export function notificationsForSaleEvents(
 					invoiceId,
 					totalCents: invoice?.totalCents ?? null,
 					dueAt: num(e["dueAt"]),
+					...(invoice?.adjustmentCents
+						? { adjustmentCents: invoice.adjustmentCents, adjustmentReason: invoice.adjustmentReason ?? null }
+						: {}),
 				});
+				break;
+			case "invoice_adjusted":
+				// A draft's adjustment is told by the invoice itself (SM-6-adjustment).
+				if (e["afterSend"] === true)
+					push(invoice?.buyerId, "invoice_adjusted", {
+						invoiceId,
+						totalCents: invoice?.totalCents ?? null,
+					});
+				break;
+			case "feedback_opened":
+				push(invoice?.buyerId, "feedback_opened", { invoiceId });
+				if (invoice) push(sale.sellerId, "seller_feedback_opened", { invoiceId });
 				break;
 			case "invoice_overdue":
 				push(invoice?.buyerId, "invoice_overdue", { invoiceId });
@@ -648,6 +677,29 @@ export function describeNotification(type: NotificationType, payload: Notificati
 				path: invoicePath,
 				action: "View the order",
 			};
+		case "invoice_adjusted":
+			return {
+				title: `Your invoice from ${sale} went down`,
+				body: `The seller adjusted your invoice${typeof payload["totalCents"] !== "number" ? "" : `. The new total is ${money(payload, "totalCents")} before shipping`}.`,
+				path: invoicePath,
+				action: "View the invoice",
+			};
+		case "feedback_opened":
+			return {
+				title: `How did ${sale} go?`,
+				body: `Your order is complete. Leave feedback for the seller; it shows on their profile.`,
+				path: `${invoicePath}#feedback`,
+				action: "Leave feedback",
+			};
+		case "seller_feedback_opened":
+			return {
+				title: `Order complete in ${sale}`,
+				body: `An order in ${sale} is complete. Leave feedback for the buyer; it shows on their profile.`,
+				path: payload["invoiceId"]
+					? `${sellerPath}/invoices/${text(payload, "invoiceId")}#feedback`
+					: `${sellerPath}/buyers`,
+				action: "Leave feedback",
+			};
 		case "seller_new_claim":
 			return {
 				title: `New claim on ${item}`,
@@ -817,7 +869,14 @@ export function invoiceEmailCopy(
 		const each = amounts.every((a) => a === amounts[0]) ? ` (${formatCents(amounts[0] ?? 0)} each)` : "";
 		return `${amounts.length} × ${quoted(description)}: ${formatCents(sum)}${each}`;
 	});
-	const subtotal = lines.reduce((sum, l) => sum + l.amountCents, 0);
+	const adjustment = typeof payload["adjustmentCents"] === "number" ? payload["adjustmentCents"] : 0;
+	if (adjustment !== 0) {
+		const reason = text(payload, "adjustmentReason");
+		grouped.push(
+			`${adjustment < 0 ? "Discount" : "Extra charge"}${reason ? ` (${reason})` : ""}: ${adjustment < 0 ? "−" : ""}${formatCents(Math.abs(adjustment))}`,
+		);
+	}
+	const subtotal = Math.max(0, lines.reduce((sum, l) => sum + l.amountCents, 0) + adjustment);
 	const n = lines.length;
 	return {
 		subject: `You won ${n} ${n === 1 ? "item" : "items"} in ${sale}`,
@@ -845,6 +904,8 @@ function digestPhrase(type: NotificationType, n: number): string {
 			return plural("rescind decided", "rescinds decided");
 		case "seller_new_question":
 			return plural("new question", "new questions");
+		case "seller_feedback_opened":
+			return plural("completed order", "completed orders");
 		default:
 			return plural("update", "updates");
 	}

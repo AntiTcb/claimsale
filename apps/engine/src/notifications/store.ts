@@ -73,10 +73,16 @@ export const loadSaleContext = (
 				.all<{ id: string; title: string; sold_out: number }>(),
 			db
 				.prepare(
-					"SELECT i.id, i.buyer_id, i.total_cents FROM json_each(?2) j CROSS JOIN invoices i ON i.id = j.value WHERE i.sale_id = ?1",
+					"SELECT i.id, i.buyer_id, i.total_cents, i.adjustment_cents, i.adjustment_reason FROM json_each(?2) j CROSS JOIN invoices i ON i.id = j.value WHERE i.sale_id = ?1",
 				)
 				.bind(saleId, ids(refs.invoiceIds))
-				.all<{ id: string; buyer_id: string; total_cents: number }>(),
+				.all<{
+					id: string;
+					buyer_id: string;
+					total_cents: number;
+					adjustment_cents: number;
+					adjustment_reason: string | null;
+				}>(),
 		]);
 		if (!row) return null;
 		return {
@@ -93,7 +99,15 @@ export const loadSaleContext = (
 			entries: new Map(entries.results.map((e) => [e.id, { buyerId: e.user_id, kind: e.kind }])),
 			items: new Map(items.results.map((i) => [i.id, { title: i.title, soldOut: i.sold_out === 1 }])),
 			invoices: new Map(
-				invoices.results.map((i) => [i.id, { buyerId: i.buyer_id, totalCents: i.total_cents }]),
+				invoices.results.map((i) => [
+					i.id,
+					{
+						buyerId: i.buyer_id,
+						totalCents: i.total_cents,
+						adjustmentCents: i.adjustment_cents,
+						adjustmentReason: i.adjustment_reason,
+					},
+				]),
 			),
 		};
 	});

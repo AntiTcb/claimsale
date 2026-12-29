@@ -7,7 +7,8 @@ import { photo, signedUpSeller, startSale, timestampAndChecks } from "./sell-hel
 // Invoices after close (M8, WS-J): a seller publishes a sale with a shipping menu, two
 // buyers claim, the seller closes and sends the invoices, the buyers pay with an address,
 // the seller confirms and ships one with tracking by hand and the other through a tracking
-// re-import, a buyer confirms receipt, and the seller downloads the orders export.
+// re-import, a buyer confirms receipt and both sides leave feedback, and the seller downloads the
+// orders export and their account data.
 
 /** A verified buyer with a saved address, in their own browser context. */
 async function signedUpBuyer(browser: Browser): Promise<{ page: Page; who: Identity }> {
@@ -74,8 +75,8 @@ test.describe("invoices", () => {
 		page,
 		browser,
 	}) => {
-		// Waits for the engine's photo checks and the export queue.
-		test.slow();
+		// The whole order, with photo checks and two queued exports: about 60 s on WebKit when idle.
+		test.setTimeout(180_000);
 		await signedUpSeller(page);
 		const title = `Invoice test ${Date.now().toString(36)}`;
 		await startSale(page, title);
@@ -112,6 +113,19 @@ test.describe("invoices", () => {
 		await expect(page.getByTestId("buyer-invoice")).toHaveCount(2);
 		await page.getByRole("button", { name: "Close the sale now" }).click();
 		await expect(page.getByText("The sale is closed.")).toBeVisible();
+		// A buyer's open sale page follows the close without a reload, header included.
+		await expect(ash.page.getByText("This sale has closed.")).toBeVisible();
+
+		// A discount on Misty's draft, before it goes out (SM-6-adjustment).
+		await page.getByRole("link", { name: new RegExp(`for @${misty.who.handle}`) }).click();
+		await page.waitForLoadState("networkidle");
+		await page.getByText("Add a discount or adjustment").click();
+		await page.getByLabel("Amount ($)").fill("1");
+		await page.getByLabel("Reason (the buyer sees it)").fill("Bundle deal");
+		await accessible(page);
+		await page.getByRole("button", { name: "Save adjustment" }).click();
+		await expect(page.getByRole("rowheader", { name: "Discount (Bundle deal)" })).toBeVisible();
+		await page.goto(`/sell/${saleId}/buyers`);
 		await page.getByRole("button", { name: "Send all 2 invoices" }).click();
 		await expect(page.getByText("Sent 2 invoices.")).toBeVisible();
 		await accessible(page);
@@ -126,6 +140,7 @@ test.describe("invoices", () => {
 		await pay(ash.page, title, "PP-123");
 		await expect(ash.page.getByTestId("invoice-total")).toHaveText("$30.50");
 		await pay(misty.page, title, "PP-456");
+		await expect(misty.page.getByRole("rowheader", { name: "Discount (Bundle deal)" })).toBeVisible();
 
 		// The seller confirms Ash's payment and ships with tracking (required above the threshold).
 		await page.reload();
@@ -150,6 +165,27 @@ test.describe("invoices", () => {
 		);
 		await ash.page.getByRole("button", { name: "I received it" }).click();
 		await expect(ash.page.getByTestId("invoice-status")).toHaveText("Completed");
+
+		// Both sides leave feedback; the buyer's profile shows the seller's (REP-feedback).
+		await ash.page.getByRole("radio", { name: "Positive" }).check();
+		await ash.page.getByLabel("Comment (optional)").fill("Fast and well packed");
+		await accessible(ash.page);
+		await ash.page.getByRole("button", { name: "Leave feedback" }).click();
+		await expect(ash.page.getByTestId("feedback-mine")).toContainText("Fast and well packed");
+		await page.reload();
+		await expect(page.getByTestId("feedback-theirs")).toContainText("Fast and well packed");
+		await page.getByRole("radio", { name: "Positive" }).check();
+		await page.getByRole("button", { name: "Leave feedback" }).click();
+		await expect(page.getByTestId("feedback-mine")).toBeVisible();
+		await ash.page.goto(`/u/${ash.who.handle}`);
+		await expect(ash.page.getByTestId("feedback-summary")).toContainText("100% positive");
+		await expect(ash.page.getByRole("link", { name: title })).toHaveAttribute("href", salePath);
+		// Loaded in each theme: switching an open page fades some colours, and axe would read them midway.
+		for (const colorScheme of ["dark", "light"] as const) {
+			await ash.page.emulateMedia({ colorScheme });
+			await ash.page.reload();
+			await accessible(ash.page);
+		}
 
 		// The seller confirms Misty's payment, then ships it through a tracking re-import.
 		await page.goto(`/sell/${saleId}/buyers`);
@@ -176,9 +212,20 @@ test.describe("invoices", () => {
 		await expect(misty.page.getByTestId("tracking")).toContainText("1Z999AA10123456784");
 
 		// Orders export: built on the queue, downloadable for 24h, with no email in it.
-		await page.goto(`/sell/exports?sale=${saleId}`);
-		await page.getByLabel("Export", { exact: true }).selectOption("orders");
-		await page.getByRole("button", { name: "Export CSV" }).click();
+		// The type is picked before the page's scripts load, and has to survive hydration.
+		const scripts = Promise.withResolvers<void>();
+		await page.route(/\/_app\/.*\.js/, async (route) => {
+			await scripts.promise;
+			await route.continue();
+		});
+		await page.goto(`/sell/exports?sale=${saleId}`, { waitUntil: "commit" });
+		const kind = page.getByLabel("Export", { exact: true });
+		await kind.selectOption("orders");
+		scripts.resolve();
+		// Idle means the scripts have loaded and the page has hydrated.
+		await page.waitForLoadState("networkidle");
+		await expect(kind).toHaveValue("orders");
+		await page.getByRole("button", { name: "Export", exact: true }).click();
 		await expect(page.getByText("Export requested.")).toBeVisible();
 		const download = page.getByRole("link", { name: /^Download/ }).first();
 		await expect(download).toBeVisible({ timeout: 45_000 });
@@ -189,6 +236,14 @@ test.describe("invoices", () => {
 		expect(csv).toContain(`Ash ${misty.who.handle}`);
 		expect(csv).toContain("1Z999AA10123456784");
 		expect(csv).not.toContain("@example.test");
+
+		// The account export is a ZIP (IO-export-account).
+		await page.getByRole("button", { name: "Export account data" }).click();
+		const zipLink = page.getByRole("link", { name: "Download Account data for everything" });
+		await expect(zipLink).toBeVisible({ timeout: 45_000 });
+		const zip = await page.request.get((await zipLink.getAttribute("href"))!);
+		expect(zip.headers()["content-type"]).toBe("application/zip");
+		expect((await zip.body()).subarray(0, 2).toString()).toBe("PK");
 
 		await ash.page.context().close();
 		await misty.page.context().close();

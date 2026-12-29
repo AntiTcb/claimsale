@@ -1,6 +1,7 @@
 import { error, fail } from "@sveltejs/kit";
 import { listAddresses } from "#lib/server/addresses.ts";
 import { db, invoiceEngine } from "#lib/server/context.ts";
+import { invoiceFeedback, leaveFeedback } from "#lib/server/feedback.ts";
 import { field } from "#lib/server/forms.ts";
 import { buyerInvoice } from "#lib/server/invoices.ts";
 import { requireUser } from "#lib/server/sell.ts";
@@ -18,6 +19,7 @@ export const load: PageServerLoad = async (event) => {
 	const addresses = await listAddresses(db(), user.id);
 	return {
 		invoice,
+		feedback: invoice.status === "completed" ? await invoiceFeedback(db(), invoice.id, "buyer") : null,
 		addresses: addresses.map((a) => ({
 			id: a.id,
 			label: `${a.name}, ${a.line1}, ${a.city} ${a.region}`,
@@ -65,5 +67,17 @@ export const actions: Actions = {
 		const result = await invoiceEngine().complete(invoice.saleId, invoice.id, user.id);
 		if (!result.ok) return fail(400, { action: "received", message: result.error.message });
 		return { action: "received", done: true as const };
+	},
+
+	/** @spec REP-feedback — the buyer rates the seller. */
+	feedback: async (event) => {
+		const user = requireUser(event);
+		const invoice = await buyerInvoice(db(), user.id, event.params.invoiceId, Date.now());
+		if (!invoice) error(404, "No such invoice");
+		const data = await event.request.formData();
+		const feedback = { rating: field(data, "rating"), comment: field(data, "comment") };
+		const result = await leaveFeedback(db(), user.id, invoice.id, feedback, Date.now());
+		if (!result.ok) return fail(400, { action: "feedback", feedback, message: result.error.message });
+		return { action: "feedback", done: true as const };
 	},
 };

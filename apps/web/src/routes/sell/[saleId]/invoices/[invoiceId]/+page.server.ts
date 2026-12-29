@@ -1,6 +1,8 @@
 import { carrierName, resolveCarrier, type Tracking } from "@claimsale/core";
 import { error, fail } from "@sveltejs/kit";
+import { adjustmentFrom } from "#lib/adjustment-input.ts";
 import { db, invoiceEngine } from "#lib/server/context.ts";
+import { invoiceFeedback, leaveFeedback } from "#lib/server/feedback.ts";
 import { field } from "#lib/server/forms.ts";
 import { sellerInvoice, type CommandResult } from "#lib/server/invoices.ts";
 import { requireOwnSale, requireSeller } from "#lib/server/sell.ts";
@@ -16,7 +18,10 @@ export const load: PageServerLoad = async (event) => {
 	const sale = await requireOwnSale(seller.id, event.params.saleId);
 	const invoice = await sellerInvoice(db(), seller.id, sale.id, event.params.invoiceId, Date.now());
 	if (!invoice) error(404, "No such invoice");
-	return { invoice };
+	return {
+		invoice,
+		feedback: invoice.status === "completed" ? await invoiceFeedback(db(), invoice.id, "seller") : null,
+	};
 };
 
 async function context(event: RequestEvent) {
@@ -43,6 +48,18 @@ export const actions: Actions = {
 	send: async (event) => {
 		const c = await context(event);
 		return answer("send", await invoiceEngine().send(c.saleId, c.invoiceId, c.sellerId));
+	},
+	/** @spec SM-6-adjustment — a discount or an extra charge, until the buyer pays. */
+	adjust: async (event) => {
+		const c = await context(event);
+		const data = await event.request.formData();
+		const parsed = adjustmentFrom({
+			kind: field(data, "adjustmentKind"),
+			amount: field(data, "adjustmentAmount"),
+			reason: field(data, "adjustmentReason"),
+		});
+		if (!parsed.ok) return fail(400, { action: "adjust", message: parsed.error });
+		return answer("adjust", await invoiceEngine().adjust({ ...c, ...parsed.value }));
 	},
 	confirm: async (event) => {
 		const c = await context(event);
@@ -75,6 +92,17 @@ export const actions: Actions = {
 			"replaceTracking",
 			await invoiceEngine().replaceTracking(c.saleId, c.invoiceId, c.sellerId, parsed.tracking),
 		);
+	},
+	/** @spec REP-feedback — the seller rates the buyer. */
+	feedback: async (event) => {
+		const c = await context(event);
+		if (!(await sellerInvoice(db(), c.sellerId, c.saleId, c.invoiceId, Date.now())))
+			error(404, "No such invoice");
+		const data = await event.request.formData();
+		const feedback = { rating: field(data, "rating"), comment: field(data, "comment") };
+		const result = await leaveFeedback(db(), c.sellerId, c.invoiceId, feedback, Date.now());
+		if (!result.ok) return fail(400, { action: "feedback", feedback, message: result.error.message });
+		return { action: "feedback", done: true as const };
 	},
 	/** @spec SM-6-overdue-rescind */
 	rescindOverdue: async (event) => {

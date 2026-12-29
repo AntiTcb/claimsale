@@ -50,6 +50,7 @@ export interface InvoiceDetail {
 	readonly subtotalCents: number;
 	readonly shippingCents: number;
 	readonly adjustmentCents: number;
+	readonly adjustmentReason: string | null;
 	readonly totalCents: number;
 	readonly shippingOptionId: string | null;
 	readonly shippingOptionLabel: string | null;
@@ -120,6 +121,7 @@ function coreInvoice(row: InvoiceRow, lines: readonly InvoiceLineView[], sellerT
 		})),
 		shippingCents: row.shippingCents,
 		adjustmentCents: row.adjustmentCents,
+		adjustmentReason: row.adjustmentReason,
 		shippingOptionId: row.shippingOptionId,
 		paymentRef: row.paymentRef,
 		tracking: row.carrier && row.trackingNumber ? { carrier: row.carrier, number: row.trackingNumber } : null,
@@ -162,6 +164,7 @@ async function detail(db: Db, row: InvoiceRow, now: Millis): Promise<InvoiceDeta
 		subtotalCents: row.subtotalCents,
 		shippingCents: row.shippingCents,
 		adjustmentCents: row.adjustmentCents,
+		adjustmentReason: row.adjustmentReason,
 		totalCents: row.totalCents,
 		shippingOptionId: row.shippingOptionId,
 		shippingOptionLabel: row.shippingOptionLabel,
@@ -399,6 +402,7 @@ export type InvoiceBinding = Pick<
 	Env["ENGINE"],
 	| "sendInvoice"
 	| "sendAllInvoices"
+	| "adjustInvoice"
 	| "markInvoicePaid"
 	| "confirmInvoicePaid"
 	| "invoiceNotReceived"
@@ -433,6 +437,14 @@ export function invoiceCommands(binding: InvoiceBinding) {
 			done(await settle(binding.sendInvoice({ saleId, invoiceId, sellerId }))),
 		sendAll: async (saleId: string, sellerId: string) =>
 			settle<{ sent: number }>(binding.sendAllInvoices({ saleId, sellerId })),
+		/** @spec SM-6-adjustment */
+		adjust: async (input: {
+			saleId: string;
+			invoiceId: string;
+			sellerId: string;
+			adjustmentCents: number;
+			reason: string;
+		}) => done(await settle(binding.adjustInvoice(input))),
 		closeSale: async (saleId: string, sellerId: string) =>
 			done(await settle(binding.closeSale({ saleId, sellerId }))),
 		markPaid: async (input: {

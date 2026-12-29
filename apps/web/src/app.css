@@ -1,6 +1,41 @@
 @import "tailwindcss";
 
 /*
+ * The site's colours: daisyUI's "winter" theme in light mode and "business" in dark mode (the
+ * palettes only, not the library). Tailwind's zinc scale carries each theme's neutrals, so every
+ * border, panel and text colour picks them up; the steps in between are ours. The named tokens
+ * change with the theme by themselves and need no `dark:` variant:
+ *   page, header        the two site backgrounds
+ *   brand, on-brand     main buttons and selected options, and the text on them
+ *   brand-ink           brand as text, focus rings and native controls: readable on the
+ *                       header, where brand itself is too pale (light) or too dark (dark)
+ *   secondary, accent   the current tab; unread dots and the progress bar
+ * home.spec.ts runs axe in both themes.
+ */
+@theme {
+	--color-zinc-50: #f8faff;
+	--color-zinc-100: #f2f7fe;
+	--color-zinc-200: #e3e9f4;
+	--color-zinc-300: #cbd5e6;
+	--color-zinc-400: #93a1b8;
+	--color-zinc-500: #5f6f89;
+	--color-zinc-600: #53637c;
+	--color-zinc-700: #465872;
+	--color-zinc-800: #405370;
+	--color-zinc-900: #394e6a;
+	--color-zinc-950: #1f2d42;
+
+	--color-page: #ffffff;
+	--color-header: #f2f7fe;
+	--color-brand: #0069ff;
+	--color-brand-hover: #0057d6;
+	--color-on-brand: #ffffff;
+	--color-brand-ink: #005ce0;
+	--color-secondary: #463aa2;
+	--color-accent: #c148ac;
+}
+
+/*
  * The site's wide pages (sales, search, browsing, seller and admin tools) use the whole window,
  * with side padding that grows with it. Forms and reading pages keep their own readable column.
  */
@@ -42,6 +77,35 @@
 
 :root {
 	color-scheme: light dark;
+	/* Also behind the page, where a phone lets you scroll past its ends. */
+	@apply bg-page;
+	accent-color: var(--color-brand-ink);
+}
+/* On <html>, and on any panel that is always dark (data-theme="dark"). */
+:root,
+[data-theme="dark"] {
+	@variant dark {
+		--color-zinc-50: #f5f5f5;
+		--color-zinc-100: #cdcdcd;
+		--color-zinc-200: #c4c4c4;
+		--color-zinc-300: #b8b8b8;
+		--color-zinc-400: #a3a3a3;
+		--color-zinc-500: #8a8a8a;
+		--color-zinc-600: #666666;
+		--color-zinc-700: #4a4a4a;
+		--color-zinc-800: #333333;
+		--color-zinc-900: #1c1c1c;
+		--color-zinc-950: #181818;
+
+		--color-page: #202020;
+		--color-header: #1c1c1c;
+		--color-brand: #1c4e80;
+		--color-brand-hover: #25609b;
+		--color-on-brand: #d0dae5;
+		--color-brand-ink: #75aee3;
+		--color-secondary: #7c909a;
+		--color-accent: #ea6947;
+	}
 }
 :root[data-theme="light"] {
 	color-scheme: light;

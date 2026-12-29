@@ -20,7 +20,7 @@
 					href={tab.href}
 					aria-current={current ? "page" : undefined}
 					class="inline-block border-b-2 pb-2 {current
-						? 'border-zinc-900 font-semibold dark:border-zinc-100'
+						? 'border-secondary font-semibold'
 						: 'border-transparent'}">{tab.label}</a
 				>
 			</li>

@@ -27,7 +27,7 @@
 						<span class="font-medium">
 							{#if conversation.unread}<span class="sr-only">Unread: </span><span
 									aria-hidden="true"
-									class="mr-1 inline-block size-2 rounded-full bg-blue-700"
+									class="mr-1 inline-block size-2 rounded-full bg-accent"
 								></span>{/if}
 							{conversation.otherName}
 							<span class="text-sm font-normal text-zinc-600 dark:text-zinc-400"

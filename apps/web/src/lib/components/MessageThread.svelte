@@ -25,10 +25,10 @@
 			<li class="flex flex-col {message.mine ? 'items-end' : 'items-start'}" data-testid="message">
 				<div
 					class="max-w-[85%] rounded-lg px-3 py-2 {message.mine
-						? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+						? 'bg-brand text-on-brand'
 						: 'bg-zinc-100 dark:bg-zinc-800'}"
 				>
-					<p class="text-xs opacity-75">
+					<p class="text-xs">
 						{message.mine ? "You" : message.senderName} ·
 						<time datetime={new Date(message.createdAt).toISOString()} title={dates(message.createdAt)}
 							>{when(message.createdAt)}</time

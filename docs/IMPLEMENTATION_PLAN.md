@@ -1,7 +1,7 @@
 # Implementation Plan — what's left to the pilot sale
 
 > Written 2026-11-15 from PLAN §13 and the code on `dev` (`c0f5363`); status refreshed
-> 2026-11-18 after wave 3 (`f8f8428`). PLAN.md stays the
+> 2026-12-28 (`51682bd`, with WS-O below). PLAN.md stays the
 > source of product decisions (D#), and STATE_MACHINES §10 holds the rule IDs. This file
 > only covers **order, chunking and done criteria** for the rest of the build. Update it
 > when a workstream merges.
@@ -16,25 +16,29 @@
 | 3. Auth | Done: Better Auth (#8), Turnstile, seller requirements (WS-D, #14); phone OTP removed (D70) |
 | 4. Sales and items | Done: WS-A (#13), WS-B (#15), item import WS-G (#24) |
 | 4b. TCG catalog + photo authenticity | Done: WS-C (#16), WS-F1 (#17), WS-F2 (#23) |
-| 5. Engine (SaleEngine DO write path) | Done: WS-E (#22); the staging load test missed its target (2026-11-18), so WS-N moves each sale into its engine's SQLite |
+| 5. Engine (SaleEngine DO write path) | Done: WS-E (#22) and WS-N (#33), which moved each sale into its engine's SQLite; on 2026-11-19 the server side met the target at 200 claims/s |
 | 6. Live grid | Done: WS-H (#25); open items in its notes below |
 | 7. Seller control room + admin disputes | Done: WS-I (#27), with D68 |
-| 8. Invoices after close + exports + tracking import | Done: WS-J (#26), with D67 |
+| 8. Invoices after close + exports + tracking import | Done: WS-J (#26), with D67; adjustments, free-over shipping, XLSX and account exports in WS-O |
 | 9. Notifications and messaging | Done: WS-K (#28), with D69 |
-| 10. Discovery + pilot | WS-L1 discovery (#29) and WS-L2 share cards (#30) done; WS-M pre-pilot hardening (M1 #31, M2); the pilot checklist (`docs/PILOT_CHECKLIST.md`) waits on owner steps |
+| 10. Discovery + pilot | WS-L1 discovery (#29) and WS-L2 share cards (#30) done; WS-M pre-pilot hardening (M1 #31, M2) done. **Production has never been deployed** (there is no `main` branch yet); the pilot checklist (`docs/PILOT_CHECKLIST.md`) waits on owner steps |
+
+### What's left before the pilot
+Only `docs/PILOT_CHECKLIST.md`'s open items: the Turnstile keys and Sentry project, the terms
+of service and privacy policy, the trademark and TCGCSV checks, the follower-email check on
+staging, pasting "Copy as text" into Facebook, and the first `dev` → `main` release.
 
 ### Left after wave 3
-Besides the owner steps in §4 and `docs/PILOT_CHECKLIST.md`, these were left out of their
-workstreams on purpose (details in each workstream's notes in §3). WS-M (below) takes the
-ones that matter before the pilot.
+These were left out of their workstreams on purpose (details in each workstream's notes in §3).
 - **Live grid (WS-H):** done in WS-M (buyer actions and item-page claims in M2;
   broadcasting editor and import writes and closing sockets on an access change in M1).
-- **Invoices (WS-J):** seller adjustments and discounts, per-item or "free over $X"
-  shipping, the XLSX and JSON account exports, and the feedback table and form. After the pilot.
+- **Invoices (WS-J):** done in WS-O, except per-item shipping prices, which wait until after
+  the pilot.
 - **Done in WS-M1:** want-list matching for items added or repriced after publishing;
   `@spec` tags for `IO-export-roundtrip` and `IMG-hash-robust`; dropping `import_rows`.
 - **Open questions:** WS-E's nonpayment attribution and the WS-F1 hash questions above.
-- **Load test:** run on staging on 2026-11-18; it missed p95 < 300 ms at 200 claims/s (D1 overload). WS-N below.
+- **Load test:** run on staging on 2026-11-18; it missed p95 < 300 ms at 200 claims/s (D1 overload).
+  Fixed by WS-N; the results are in PILOT_CHECKLIST §3.
 
 ## 2. Workstreams
 
@@ -289,6 +293,22 @@ database. That is the trigger STATE_MACHINES §9 named, so the fallback was take
   - Events carrying titles for the notifications consumer: a flush now queues one
     message instead of one per claim. Revisit if the next load test shows the consumer.
 
+### WS-O · Invoice extras, exports and feedback (2026-12-28)
+The parts WS-J left out, plus two bugs seen on staging. Migration `0020_feedback_adjustments`.
+- **Adjustments** (`SM-6-adjustment`): one discount or extra charge per invoice, with a reason,
+  from the seller's invoice page. After sending, the total can only go down.
+- **Free shipping** (`SM-6-free-shipping`): an option's `freeOverCents` in `sales.shipping`. The
+  sale page now lists the shipping menu.
+- **Exports** (`IO-export-formats`, `IO-export-account`): XLSX for items and orders, and a ZIP
+  of JSON for the account. Orders files gained an `adjustment` column.
+- **Feedback** (`REP-feedback`): the `feedback` table (D1 only, written by the web Worker), a
+  form on both sides' completed invoices, and the profile's totals and newest 20. Each links to
+  its sale if that is public or the viewer took part in it.
+- **Colour** (S11): light mode uses daisyUI's winter palette and dark mode its business palette
+  (colours only, not the library). The page and header have their own background colours (`apps/web/src/app.css`).
+- **Fixes:** the sale page's header follows go-live and close without a reload; the staging seed
+  keeps one open sale per slot, so its next run closes the duplicates.
+
 ### After the pilot (PLAN Phase 2)
 Built on `claude/phase-2-e5e4bb`, one commit per feature:
 - **Seller block list** (`/sell/blocks`), **shipping and payment presets**, **duplicate a sale and
@@ -304,8 +324,8 @@ Built on `claude/phase-2-e5e4bb`, one commit per feature:
   Stripe's test mode; the prices are the owner's to set in Stripe.
 - Owner steps for push and Stripe are in TECH_STACK §11.
 
-Not started: **merged invoices** (D16). They build on invoice adjustments and free-over shipping,
-which have to be in `dev` first.
+Not started: **merged invoices** (D16). They build on WS-O's invoice adjustments and free-over
+shipping.
 
 ## 3. Order
 
@@ -316,7 +336,7 @@ Wave 3 (after WS-E):        WS-H   WS-I   WS-J   WS-K
 Wave 4:                     WS-L → pilot sale
 ```
 
-Waves 1–3 are merged (status in §1).
+All four waves are merged (status in §1).
 
 ### Wave 1 integration notes
 - WS-A's publish check accepts any photo that isn't rejected; WS-F2 tightens it to

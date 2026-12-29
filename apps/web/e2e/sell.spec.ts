@@ -68,13 +68,23 @@ test.describe("selling", () => {
 		const saved = page.waitForResponse(
 			(r) => r.url().includes("?/reorder") && r.request().method() === "POST",
 		);
+		// Resource Timing lists a request once its whole body has arrived. (Playwright's
+		// response.finished() sometimes never settles for these streamed responses in Chromium.)
+		const refreshes = () =>
+			page.evaluate(
+				() =>
+					performance.getEntriesByType("resource").filter((e) => e.name.includes("/items/__data.json"))
+						.length,
+			);
+		const refreshesBefore = await refreshes();
 		await page.getByRole("button", { name: "Move Dark Magician SDY-006 up" }).click();
 		expect((await saved).ok()).toBe(true);
 		await expect(page.getByTestId("item-row").first().getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Dark Magician SDY-006",
 		);
-		// Let the post-save data refresh finish; WebKit aborts a reload that races it.
-		await page.waitForLoadState("networkidle");
+		// Let the post-save data refresh finish; WebKit aborts a reload that races it. (The page was
+		// idle before the click, so waiting for "networkidle" could return before the refresh.)
+		await expect.poll(refreshes).toBeGreaterThan(refreshesBefore);
 		await page.reload();
 		await expect(page.getByTestId("item-row").first().getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Dark Magician SDY-006",

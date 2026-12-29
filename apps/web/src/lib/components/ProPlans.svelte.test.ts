@@ -51,6 +51,16 @@ describe("ProPlans", () => {
 		await expect.element(page.getByText("Best value")).not.toBeInTheDocument();
 	});
 
+	it("keeps the featured plan fully in the dark palette on a light page", async () => {
+		document.documentElement.dataset["theme"] = "light";
+		const plans = [...PLANS, { id: "bundle" as const, month: 1000, year: 9600 }];
+		const { container } = await render(ProPlans, { current: null, tiers: FREE, plans });
+		const panel = container.querySelector('section[data-theme="dark"]')!;
+		expect(getComputedStyle(panel).backgroundColor).toBe("rgb(24, 24, 24)");
+		expect(getComputedStyle(page.getByText("Best value").element()).backgroundColor).toBe("rgb(28, 78, 128)");
+		delete document.documentElement.dataset["theme"];
+	});
+
 	it("mentions the free sale limit only to someone who has reached it", async () => {
 		const { rerender } = await render(ProPlans, { current: null, tiers: FREE, plans: PLANS, activeSales: 1 });
 		await expect.element(page.getByText(/You're using all/)).not.toBeInTheDocument();

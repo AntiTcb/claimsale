@@ -1,7 +1,9 @@
 import {
+	accountExportFileName,
 	exportDownloadable,
 	exportFileName,
 	reject,
+	type ExportFormat,
 	type ExportKind,
 	type Millis,
 	type Rejection,
@@ -17,13 +19,22 @@ import type { ImageStore } from "./images.ts";
  * its seller only, for 24 hours (IO-export-expiry).
  */
 
-const EXPORT_JOB_KINDS = ["export_items", "export_orders", "export_shipping"] as const;
+const EXPORT_JOB_KINDS = ["export_items", "export_orders", "export_shipping", "export_account"] as const;
+
+const formatOf = (format: string | null): ExportFormat => (format === "xlsx" ? "xlsx" : "csv");
+
+const CONTENT_TYPE: Readonly<Record<ExportFormat, string>> = {
+	csv: "text/csv; charset=utf-8",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
 
 export interface ExportJobView {
 	readonly id: string;
 	readonly saleId: string | null;
 	readonly saleTitle: string | null;
-	readonly kind: ExportKind;
+	readonly kind: ExportKind | "account";
+	/** `json` is the account export: a ZIP of JSON files. */
+	readonly format: ExportFormat | "json";
 	readonly status: "running" | "ready" | "failed" | "expired";
 	readonly rowCount: number;
 	readonly createdAt: Millis;
@@ -59,7 +70,8 @@ export async function listExports(db: Db, sellerId: string, now: Millis): Promis
 		id: job.id,
 		saleId: job.saleId,
 		saleTitle,
-		kind: kindOf(job.kind, job.layout),
+		kind: job.kind === "export_account" ? "account" : kindOf(job.kind, job.layout),
+		format: job.kind === "export_account" ? "json" : formatOf(job.format),
 		status: statusOf(job, now),
 		rowCount: job.rowCount,
 		createdAt: job.createdAt,
@@ -90,16 +102,17 @@ export async function exportDownload(
 		return reject("expired", "This export link has expired. Request a new export.");
 	const object = await store.get(row.job.resultKey);
 	if (!object) return reject("expired", "This export link has expired. Request a new export.");
-	const name = exportFileName(
-		kindOf(row.job.kind, row.job.layout),
-		row.slug ?? "sale",
-		row.job.finishedAt ?? now,
-	);
+	const at = row.job.finishedAt ?? now;
+	const account = row.job.kind === "export_account";
+	const format = formatOf(row.job.format);
+	const name = account
+		? accountExportFileName(at)
+		: exportFileName(kindOf(row.job.kind, row.job.layout), row.slug ?? "sale", at, format);
 	return {
 		ok: true,
 		value: new Response(object.body, {
 			headers: {
-				"content-type": "text/csv; charset=utf-8",
+				"content-type": account ? "application/zip" : CONTENT_TYPE[format],
 				"content-disposition": `attachment; filename="${name}"`,
 				"cache-control": "private, no-store",
 				"x-content-type-options": "nosniff",

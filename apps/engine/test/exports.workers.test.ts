@@ -9,6 +9,7 @@ import {
 	runInDurableObject,
 } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { strFromU8, unzipSync } from "fflate";
 import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expireExports, exportKey, runExportJob } from "../src/exports/index.ts";
@@ -25,6 +26,7 @@ import {
 	engine,
 	invoicesOf,
 	makeSale,
+	rejection,
 	value,
 } from "./sale-fixtures.ts";
 
@@ -91,6 +93,25 @@ async function built(jobId: string) {
 	const object = await env.IMAGES.get(row["result_key"] as string);
 	return { row, text: (await object!.text()).replace(/^﻿/, "") };
 }
+
+/** Builds the user's account export and opens the ZIP. */
+const account = async (userId: string) => {
+	const { jobId } = value(await engine.requestAccountExport({ userId }));
+	await Effect.runPromise(runExportJob(deps(), jobId, Date.now()));
+	const row = (await job(jobId))!;
+	expect(row).toMatchObject({ status: "done", kind: "export_account", sale_id: null });
+	const object = (await env.IMAGES.get(row["result_key"] as string))!;
+	const files = unzipSync(new Uint8Array(await object.arrayBuffer()));
+	const read = (name: string) =>
+		JSON.parse(strFromU8(files[`${name}.json`]!)) as Array<Record<string, unknown>>;
+	const all = Object.values(files)
+		.map((f) => strFromU8(f))
+		.join("");
+	return { read, all };
+};
+
+const email = async (id: string) =>
+	(await db.prepare("SELECT email FROM users WHERE id = ?1").bind(id).first<{ email: string }>())!.email;
 
 describe("0009 migration (expand/contract)", () => {
 	it("only adds two nullable columns", () => {
@@ -177,6 +198,48 @@ describe("exports", () => {
 		const items = await built(await requested(sale.saleId, sale.sellerId, "items"));
 		expect(items.row).toMatchObject({ kind: "export_items", row_count: 1 });
 		expect(items.text.split("\r\n")[0]).toContain("item_id");
+	});
+
+	it("builds items and orders as XLSX, and refuses XLSX labels [IO-export-formats]", async () => {
+		const { sale } = await paidSale();
+		const request = { saleId: sale.saleId, sellerId: sale.sellerId, format: "xlsx" as const };
+		const asked = value(await engine.requestExport({ ...request, kind: "orders" }));
+		await Effect.runPromise(runExportJob(deps(), asked.jobId, Date.now()));
+		const row = (await job(asked.jobId))!;
+		expect(row).toMatchObject({ status: "done", format: "xlsx", row_count: 1 });
+		expect(row["result_key"]).toBe(exportKey(sale.sellerId, asked.jobId, "xlsx"));
+		const object = (await env.IMAGES.get(row["result_key"] as string))!;
+		const files = unzipSync(new Uint8Array(await object.arrayBuffer()));
+		const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+		expect(sheet).toContain('<c r="A1" t="inlineStr"><is><t xml:space="preserve">invoice_number</t>');
+		expect(sheet).toContain("'=HYPERLINK(");
+		expect(sheet).not.toContain("<f>");
+		expect(sheet).not.toContain("@example.test");
+		expect(rejection(await engine.requestExport({ ...request, kind: "pirate_ship" }))).toBe("invalid_format");
+	});
+
+	it("the account export has the user's own records and no one else's contact details [IO-export-account] [IO-export-privacy]", async () => {
+		const { sale, buyer, invoiceId } = await paidSale();
+		const stranger = await paidSale();
+		const seller = await account(sale.sellerId);
+		expect(seller.read("sales").map((s) => s["id"])).toEqual([sale.saleId]);
+		expect(seller.read("items").map((i) => i["id"])).toEqual(sale.itemIds);
+		expect(seller.read("entries_received")).toHaveLength(1);
+		expect(seller.read("entries_made")).toEqual([]);
+		expect(seller.read("invoices")).toMatchObject([
+			{ id: invoiceId, role: "seller", shipping_address: { line1: "1 Route 1" } },
+		]);
+		expect(seller.read("invoice_lines")).toMatchObject([{ refund_owed: false }]);
+		expect(seller.all).not.toContain("+1555");
+		expect(seller.all).not.toContain(stranger.invoiceId);
+		expect(seller.all).not.toContain(await email(buyer));
+		expect(seller.all).toContain(await email(sale.sellerId));
+
+		const bought = await account(buyer);
+		expect(bought.read("sales")).toEqual([]);
+		expect(bought.read("entries_made")).toHaveLength(1);
+		expect(bought.read("invoices")).toMatchObject([{ id: invoiceId, role: "buyer" }]);
+		expect(bought.all).not.toContain(await email(sale.sellerId));
 	});
 
 	it("only the sale's seller can export it [IO-export-privacy]", async () => {

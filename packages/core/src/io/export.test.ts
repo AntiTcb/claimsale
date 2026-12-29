@@ -4,7 +4,10 @@ import {
 	EXPORT_LINK_TTL,
 	exportDownloadable,
 	exportExpiresAt,
+	accountExportFileName,
 	exportFileName,
+	exportFormatAllowed,
+	isExportFormat,
 	genericShippingExport,
 	isExportKind,
 	itemsExport,
@@ -59,6 +62,7 @@ describe("orders export [IO-export-privacy]", () => {
 			item: "Charizard ex",
 			price: "40.00",
 			shipping: "5.50",
+			adjustment: "-1.00",
 			invoice_total: "44.50",
 			paid_at: "2026-11-02T00:00:00.000Z",
 		});
@@ -206,8 +210,27 @@ describe("export jobs [IO-export-expiry]", () => {
 		expect(exportFileName("pirate_ship", "weekend-ygo-k3x9", finished)).toBe(
 			"claimsale-pirate-ship-weekend-ygo-k3x9-2026-11-17.csv",
 		);
+		expect(exportFileName("items", "a", finished, "xlsx")).toBe("claimsale-items-a-2026-11-17.xlsx");
+		expect(accountExportFileName(finished)).toBe("claimsale-account-2026-11-17.zip");
 		expect(isExportKind("orders")).toBe(true);
 		expect(isExportKind("account")).toBe(false);
+	});
+
+	it("offers XLSX for items and orders, but only CSV for label tools [IO-export-formats]", () => {
+		expect(exportFormatAllowed("items", "xlsx")).toBe(true);
+		expect(exportFormatAllowed("orders", "xlsx")).toBe(true);
+		expect(exportFormatAllowed("pirate_ship", "xlsx")).toBe(false);
+		expect(exportFormatAllowed("shipping_generic", "csv")).toBe(true);
+		expect(isExportFormat("xlsx")).toBe(true);
+		expect(isExportFormat("pdf")).toBe(false);
+	});
+
+	it("keeps a discount a plain negative number, while text starting with - is still escaped [IO-export-formula-escape]", () => {
+		const table = ordersExport([
+			order({ adjustmentCents: -250, buyer: { id: "u", handle: "h", displayName: "-2+3" } }),
+		]);
+		expect(table.rows[0]![ORDER_COLUMNS.indexOf("adjustment")]).toBe("-2.50");
+		expect(table.rows[0]![2]).toBe("'-2+3");
 	});
 
 	it("picks the shipping layout by kind [IO-export-privacy]", () => {

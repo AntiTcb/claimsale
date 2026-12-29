@@ -625,3 +625,28 @@ describe("seller digest", () => {
 		).toBe("1 new claim in the last few minutes");
 	});
 });
+
+describe("adjusted and completed invoices", () => {
+	it("[SM-6-adjustment] the buyer hears about a change only once they have the invoice", () => {
+		expect(map([{ type: "invoice_adjusted", invoiceId: "inv-1", afterSend: false }]).drafts).toEqual([]);
+		expect(map([{ type: "invoice_adjusted", invoiceId: "inv-1", afterSend: true }]).drafts).toMatchObject([
+			{ userId: "buyer-a", type: "invoice_adjusted" },
+		]);
+		expect(describeNotification("invoice_adjusted", { totalCents: 900 }).body).toContain("$9.00");
+	});
+
+	it("[SM-6-adjustment] the invoice email lists the discount and the total after it", () => {
+		const copy = invoiceEmailCopy({ adjustmentCents: -100, adjustmentReason: "Bundle" }, [
+			{ description: "Pikachu", amountCents: 1000 },
+		]);
+		expect(JSON.stringify(copy)).toContain("Discount (Bundle): −$1.00");
+		expect(JSON.stringify(copy)).toContain("$9.00");
+	});
+
+	it("[REP-feedback] both sides are asked for feedback when an order completes", () => {
+		expect(map([{ type: "feedback_opened", invoiceId: "inv-1" }]).drafts).toMatchObject([
+			{ userId: "buyer-a", type: "feedback_opened" },
+			{ userId: "seller", type: "seller_feedback_opened" },
+		]);
+	});
+});

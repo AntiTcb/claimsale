@@ -73,10 +73,8 @@
 				type="button"
 				aria-pressed={preview !== null && percent === p}
 				class="rounded border px-2 py-1 text-sm disabled:opacity-50 {p === defaultPercent
-					? 'border-zinc-900 font-semibold dark:border-zinc-100'
-					: 'border-zinc-400'} {preview !== null && percent === p
-					? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-					: ''}"
+					? 'border-secondary font-semibold'
+					: 'border-zinc-400'} {preview !== null && percent === p ? 'bg-brand text-on-brand' : ''}"
 				disabled={disabled || inScope === 0}
 				onclick={() => show(p)}
 				>{p}%<span class="sr-only">{p === defaultPercent ? " (your default)" : ""}</span></button
@@ -109,7 +107,7 @@
 			<div class="mt-2 flex gap-2">
 				<button
 					type="button"
-					class="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+					class="rounded-md bg-brand px-3 py-1.5 text-sm text-on-brand disabled:opacity-50"
 					disabled={disabled || preview.changes.length === 0}
 					onclick={apply}
 					>Apply to {preview.changes.length} item{preview.changes.length === 1 ? "" : "s"}</button

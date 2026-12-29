@@ -55,7 +55,10 @@ export function engine(): Engine {
 }
 
 /** The engine Worker's RPC binding for the catalog type-ahead, item import batches and exports. */
-export function engineRpc(): Pick<Env["ENGINE"], "searchCatalog" | "applyImportBatch" | "requestExport"> {
+export function engineRpc(): Pick<
+	Env["ENGINE"],
+	"searchCatalog" | "applyImportBatch" | "requestExport" | "requestAccountExport"
+> {
 	return env.ENGINE;
 }
 

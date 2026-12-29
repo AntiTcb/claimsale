@@ -4,6 +4,7 @@ import {
 	addAddress,
 	addressOf,
 	addUser,
+	auditOf,
 	claim,
 	DAY,
 	db,
@@ -150,6 +151,52 @@ describe("invoices", () => {
 			buyer_paid_at: expect.any(Number),
 		});
 		expect((await entriesOf(sale.itemIds[0]!))[0]).toMatchObject({ id: winner.id, status: "fulfilled" });
+	});
+
+	it("the seller discounts an invoice; the buyer pays the new total [SM-6-adjustment] [SM-6-free-shipping]", async () => {
+		const sale = await makeSale({
+			items: [{ priceCents: 3000 }],
+			shipping: [{ ...SHIPPING[1]!, freeOverCents: 3000 }],
+			closesAt: Date.now() + 10 * DAY,
+		});
+		const buyer = await addUser();
+		await addAddress(buyer);
+		await claim(sale, buyer);
+		value(await engine.closeSale({ saleId: sale.saleId, sellerId: sale.sellerId }));
+		const invoiceId = (await invoicesOf(sale.saleId))[0]!["id"] as string;
+		const seller = { ...ids(sale, invoiceId), sellerId: sale.sellerId };
+		const discount = { adjustmentCents: -500, reason: "Bundle" };
+		expect(rejection(await engine.adjustInvoice({ ...seller, ...discount, sellerId: buyer }))).toBe(
+			"not_allowed",
+		);
+		expect(value(await engine.adjustInvoice({ ...seller, ...discount }))).toMatchObject({
+			adjustmentCents: -500,
+			adjustmentReason: "Bundle",
+		});
+		value(await engine.sendInvoice(seller));
+		expect(rejection(await engine.adjustInvoice({ ...seller, adjustmentCents: 0, reason: "" }))).toBe(
+			"invalid_adjustment",
+		);
+		value(
+			await engine.markInvoicePaid({
+				...ids(sale, invoiceId),
+				buyerId: buyer,
+				addressId: addressOf(buyer),
+				shippingOptionId: "ground",
+				paymentRef: null,
+			}),
+		);
+		expect((await invoicesOf(sale.saleId))[0]).toMatchObject({
+			adjustment_cents: -500,
+			adjustment_reason: "Bundle",
+			shipping_cents: 0,
+			total_cents: 2500,
+		});
+		const audit = (await auditOf(sale.saleId)).find((a) => a.action === "invoice_adjusted");
+		expect(audit).toMatchObject({
+			actor_id: sale.sellerId,
+			data: { events: [{ type: "invoice_adjusted", fromCents: 0, toCents: -500 }] },
+		});
 	});
 
 	it("the seller says the payment didn't arrive: back to sent", async () => {

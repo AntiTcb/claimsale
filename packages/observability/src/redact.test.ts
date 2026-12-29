@@ -45,8 +45,10 @@ describe("redact", () => {
 		fc.assert(
 			fc.property(fc.emailAddress(), fc.string(), (email, noise) => {
 				const out = JSON.stringify(redact({ note: noise, info: `${noise} ${email}`, nested: [email] }));
-				expect(out).not.toContain(email);
+				// Without the masks: masking "*@a.aa" gives "***@a.aa", which contains it.
+				expect(out.replaceAll("***@", "")).not.toContain(email);
 			}),
+			{ examples: [["*@a.aa", ""]] },
 		);
 	});
 

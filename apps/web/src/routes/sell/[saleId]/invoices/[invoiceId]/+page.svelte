@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { formatCents } from "@claimsale/core";
+	import { formatCents, isAdjustable } from "@claimsale/core";
 	import { enhance } from "$app/forms";
+	import InvoiceAdjustment from "#lib/components/InvoiceAdjustment.svelte";
+	import InvoiceFeedback from "#lib/components/InvoiceFeedback.svelte";
 	import InvoiceLines from "#lib/components/InvoiceLines.svelte";
 	import TrackingNumber from "#lib/components/TrackingNumber.svelte";
 	import { addressLines, CARRIER_CHOICES, INVOICE_STATUS_LABELS } from "#lib/invoice-labels.ts";
@@ -15,7 +17,7 @@
 	const message = $derived(form && "message" in form ? form.message : null);
 	const fieldClass =
 		"rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900";
-	const button = "rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900";
+	const button = "rounded-md bg-brand px-4 py-2 text-on-brand";
 	const secondary = "rounded-md border border-zinc-300 px-4 py-2 dark:border-zinc-700";
 </script>
 
@@ -35,6 +37,12 @@
 	{#if form && "done" in form}<p role="status" class="mt-3 text-green-800 dark:text-green-300">Done.</p>{/if}
 
 	<InvoiceLines {invoice} />
+
+	{#if isAdjustable(invoice.status)}
+		{#key `${invoice.adjustmentCents}:${invoice.adjustmentReason ?? ""}`}
+			<InvoiceAdjustment {invoice} />
+		{/key}
+	{/if}
 
 	<dl class="mt-6 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
 		{#if invoice.sentAt}<dt class="font-medium">Sent</dt>
@@ -139,7 +147,16 @@
 				</form>
 			</div>
 		{:else if invoice.status === "completed"}
-			<p>Completed.</p>
+			<div>
+				<p>Completed.</p>
+				{#if data.feedback}
+					<InvoiceFeedback
+						{...data.feedback}
+						other={invoice.buyer.handle ? `@${invoice.buyer.handle}` : "the buyer"}
+						values={form && "feedback" in form ? form.feedback : null}
+					/>
+				{/if}
+			</div>
 		{/if}
 	</div>
 	<datalist id="carriers">

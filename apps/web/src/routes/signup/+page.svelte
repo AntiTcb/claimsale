@@ -99,7 +99,7 @@
 		<button
 			type="submit"
 			disabled={!data.turnstileSiteKey}
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+			class="rounded-md bg-brand px-4 py-2 text-on-brand disabled:opacity-50"
 		>
 			Create account
 		</button>

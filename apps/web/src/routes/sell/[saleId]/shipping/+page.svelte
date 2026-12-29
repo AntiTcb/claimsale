@@ -17,6 +17,7 @@
 					id: o.id,
 					label: o.label,
 					price: (o.priceCents / 100).toFixed(2),
+					freeOver: o.freeOverCents === undefined ? "" : (o.freeOverCents / 100).toFixed(2),
 					tracked: o.tracked,
 				})),
 	);
@@ -115,9 +116,7 @@
 			{/each}
 		</fieldset>
 
-		<button
-			type="submit"
-			class="self-start rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
+		<button type="submit" class="self-start rounded-md bg-brand px-4 py-2 text-on-brand"
 			>Save shipping and payment</button
 		>
 	</form>

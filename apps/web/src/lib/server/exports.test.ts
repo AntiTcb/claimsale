@@ -13,6 +13,8 @@ async function job(
 	id: string,
 	options: {
 		kind?: string;
+		format?: string;
+		saleId?: string | null;
 		layout?: string | null;
 		status?: string;
 		finishedAt?: number | null;
@@ -23,7 +25,7 @@ async function job(
 	await d1
 		.prepare(
 			`INSERT INTO io_jobs (id, seller_id, sale_id, kind, status, format, layout, result_key, row_count, created_at, finished_at, expires_at)
-			VALUES (?1, ?2, 's1', ?3, ?4, 'csv', ?5, ?6, 3, ?7, ?8, ?9)`,
+			VALUES (?1, ?2, ?10, ?3, ?4, ?11, ?5, ?6, 3, ?7, ?8, ?9)`,
 		)
 		.bind(
 			id,
@@ -35,6 +37,8 @@ async function job(
 			NOW - 2000,
 			finishedAt,
 			finishedAt === null ? null : finishedAt + EXPORT_LINK_TTL,
+			options.saleId === undefined ? "s1" : options.saleId,
+			options.format ?? "csv",
 		)
 		.run();
 }
@@ -88,6 +92,33 @@ describe("exports", () => {
 		expect(await exportDownload(db, store, "seller", "ready", NOW - 1000 + EXPORT_LINK_TTL)).toMatchObject({
 			ok: false,
 			error: { code: "expired" },
+		});
+	});
+
+	it("names and types XLSX files and the account ZIP [IO-export-formats] [IO-export-account]", async () => {
+		const store = memoryStore();
+		await store.put("exports/seller/sheet.csv", new Uint8Array([1]));
+		await store.put("exports/seller/all.csv", new Uint8Array([2]));
+		await job("sheet", { format: "xlsx" });
+		await job("all", { kind: "export_account", format: "json", saleId: null });
+		const headers = async (id: string) => {
+			const download = await exportDownload(db, store, "seller", id, NOW);
+			if (!download.ok) throw new Error(download.error.message);
+			return [download.value.headers.get("content-type"), download.value.headers.get("content-disposition")];
+		};
+		expect(await headers("sheet")).toEqual([
+			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+			'attachment; filename="claimsale-orders-weekend-ygo-2026-11-20.xlsx"',
+		]);
+		expect(await headers("all")).toEqual([
+			"application/zip",
+			'attachment; filename="claimsale-account-2026-11-20.zip"',
+		]);
+		const jobs = await listExports(db, "seller", NOW);
+		expect(jobs.find((j) => j.id === "all")).toMatchObject({
+			kind: "account",
+			format: "json",
+			saleTitle: null,
 		});
 	});
 

@@ -5,8 +5,9 @@ import type { Cents } from "./money.ts";
 
 /**
  * The seller's shipping menu (D15), stored in `sales.shipping` as
- * `[{ id, label, priceCents, tracked }]` and read by the engine when a buyer pays.
- * One flat price per invoice; per-item and "free over $X" pricing come later (PLAN §3).
+ * `[{ id, label, priceCents, tracked, freeOverCents? }]` and read by the engine when a buyer pays.
+ * One flat price per invoice, optionally free from a subtotal up (`freeOverCents`);
+ * per-item pricing comes later (PLAN §3).
  */
 
 export const SHIPPING_MENU_MAX = 10;
@@ -27,12 +28,14 @@ export interface ShippingOptionInput {
 	readonly label: string;
 	readonly price: string;
 	readonly tracked: boolean;
+	/** Dollars from which shipping is free, as typed; blank for never. */
+	readonly freeOver?: string;
 }
 
 export interface ShippingMenuError {
 	/** The row's position in the form (0-based); -1 for the whole menu. */
 	readonly row: number;
-	readonly field: "label" | "price" | "menu";
+	readonly field: "label" | "price" | "freeOver" | "menu";
 	readonly message: string;
 }
 
@@ -52,7 +55,7 @@ export function shippingMenuFrom(value: unknown): ShippingOption[] {
 	const list: readonly unknown[] = Array.isArray(options) ? options : [];
 	const menu: ShippingOption[] = [];
 	for (const entry of list) {
-		const { id, label, priceCents, tracked } = fields(entry);
+		const { id, label, priceCents, tracked, freeOverCents } = fields(entry);
 		if (
 			typeof id === "string" &&
 			typeof label === "string" &&
@@ -60,7 +63,15 @@ export function shippingMenuFrom(value: unknown): ShippingOption[] {
 			Number.isSafeInteger(priceCents) &&
 			priceCents >= 0
 		) {
-			menu.push({ id, label, priceCents, tracked: tracked === true });
+			menu.push({
+				id,
+				label,
+				priceCents,
+				tracked: tracked === true,
+				...(typeof freeOverCents === "number" && Number.isSafeInteger(freeOverCents) && freeOverCents > 0
+					? { freeOverCents }
+					: {}),
+			});
 		}
 	}
 	return menu;
@@ -72,6 +83,7 @@ export function shippingMenuFrom(value: unknown): ShippingOption[] {
  *
  * @spec SM-6-shipping-menu — 1 to 10 options, each with a label (≤ 60 characters) and a
  * price of $0–$100 in cents; untracked options are later hidden by the threshold rules.
+ * @spec SM-6-free-shipping — an option can be free from a subtotal of more than $0.
  */
 export function validateShippingMenu(
 	rows: readonly ShippingOptionInput[],
@@ -83,7 +95,8 @@ export function validateShippingMenu(
 	rows.forEach((row, index) => {
 		const label = row.label.trim().replace(/\s+/g, " ");
 		const priceText = row.price.trim();
-		if (label === "" && priceText === "") return;
+		const freeOverText = (row.freeOver ?? "").trim();
+		if (label === "" && priceText === "" && freeOverText === "") return;
 		if (label === "") errors.push({ row: index, field: "label", message: "Name this option" });
 		else if (label.length > SHIPPING_LABEL_MAX)
 			errors.push({ row: index, field: "label", message: `Use at most ${SHIPPING_LABEL_MAX} characters` });
@@ -91,10 +104,21 @@ export function validateShippingMenu(
 		if (!price.ok) errors.push({ row: index, field: "price", message: price.error });
 		else if (price.value > SHIPPING_PRICE_MAX)
 			errors.push({ row: index, field: "price", message: "Shipping can be at most $100.00" });
+		const freeOver = freeOverText === "" ? null : parseCents(freeOverText);
+		if (freeOver && !freeOver.ok) errors.push({ row: index, field: "freeOver", message: freeOver.error });
+		else if (freeOver?.ok && freeOver.value === 0)
+			errors.push({ row: index, field: "freeOver", message: "Enter more than $0, or leave it blank" });
 		let id = row.id.trim();
 		if (!ID.test(id) || seen.has(id)) id = newId();
 		seen.add(id);
-		if (price.ok) menu.push({ id, label, priceCents: price.value, tracked: row.tracked });
+		if (price.ok)
+			menu.push({
+				id,
+				label,
+				priceCents: price.value,
+				tracked: row.tracked,
+				...(freeOver?.ok ? { freeOverCents: freeOver.value } : {}),
+			});
 	});
 	if (menu.length === 0 && errors.length === 0)
 		errors.push({ row: -1, field: "menu", message: "Add at least one shipping option" });

@@ -1,5 +1,5 @@
 import { type Millis, type SaleVisibility } from "@claimsale/core";
-import { and, eq, gt, sql, type Db } from "@claimsale/db";
+import { and, eq, gt, inList, ne, sql, type Db } from "@claimsale/db";
 import { itemImages, sales, subscriptions, users } from "@claimsale/db/schema";
 import { uuidv7 } from "uuidv7";
 import type { Engine } from "./engine.ts";
@@ -13,7 +13,8 @@ import { artUrl, LIVE_CARDS, SCHEDULED_CARDS, UNLISTED_CARDS, type SeedCard } fr
  * Staging's seed sales (TECH_STACK S45). Staging always has a few sales to look at and
  * claim in: a live public sale, a scheduled one and a live unlisted one, listed by a
  * dedicated test seller. `POST /api/staging/seed` runs this after each staging deploy and
- * once a day, so a sale that closed or is about to close is replaced, a rewound database
+ * once a day, so a sale that closed or is about to close is replaced (and the one it
+ * replaces is closed), a rewound database
  * gets its seller and sales back, and sales that are still fine are left alone.
  *
  * The seed's photos are the cards' artwork, written as `approved` (no photo checks and no
@@ -157,7 +158,7 @@ function sameText(a: string, b: string): boolean {
 
 /**
  * Puts the test seller back (verified, 18+, not banned, Seller Pro) and makes sure every
- * slot has a sale in the status it wants that stays open for at least `MIN_REMAINING`.
+ * slot has one sale in the status it wants that stays open for at least `MIN_REMAINING`.
  *
  * @spec STAGING-seed-sales
  */
@@ -165,7 +166,10 @@ export async function seedStagingSales(deps: SeedDeps): Promise<SeedReport> {
 	const sellerId = await ensureSeedSeller(deps.db, deps.now());
 	const slots: SlotReport[] = [];
 	for (const slot of SEED_SLOTS) {
-		slots.push(await seedSlot(deps, sellerId, slot));
+		const report = await seedSlot(deps, sellerId, slot);
+		slots.push(report);
+		// Only once the slot has its sale, so staging never loses one without a replacement.
+		if (report.action !== "failed") await closeSuperseded(deps, sellerId, slot, report.slug);
 	}
 	return { sellerId, slots };
 }
@@ -322,6 +326,37 @@ async function seedSlot(deps: SeedDeps, sellerId: string, slot: SeedSlot): Promi
 		await deleteDraft(db, sellerId, saleId, now);
 		if (written.length > 0) await deps.store.delete(written);
 		return { slot: slot.slot, action: "failed", message: messageOf(error) };
+	}
+}
+
+/**
+ * Closes a slot's other open sales, so staging lists one sale per slot: a scheduled sale goes
+ * live after 3 days and would otherwise stay up for a week beside its replacement. One that
+ * can't be closed is left for the next run.
+ *
+ * @spec STAGING-seed-sales
+ */
+async function closeSuperseded(deps: SeedDeps, sellerId: string, slot: SeedSlot, keep: string) {
+	const others = await deps.db
+		.select({ id: sales.id, status: sales.status })
+		.from(sales)
+		.where(
+			and(
+				eq(sales.sellerId, sellerId),
+				sql`${sales.slug} LIKE ${`seed-${slot.slot}-%`}`,
+				ne(sales.slug, keep),
+				inList(sales.status, ["live", "scheduled"]),
+			),
+		)
+		.all();
+	for (const sale of others) {
+		if (sale.status === "live") {
+			await deps.engine.close({ saleId: sale.id, sellerId });
+			continue;
+		}
+		// Back to a draft, which can be deleted.
+		const unpublished = await deps.engine.unpublish({ saleId: sale.id, sellerId });
+		if (unpublished.ok) await deleteDraft(deps.db, sellerId, sale.id, deps.now());
 	}
 }
 

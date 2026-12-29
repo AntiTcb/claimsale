@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from "$app/forms";
+	import ProfileFeedback from "#lib/components/ProfileFeedback.svelte";
 	import ReportButton from "#lib/components/ReportButton.svelte";
 	import SaleCard from "#lib/components/SaleCard.svelte";
 	import type { PageProps } from "./$types";
@@ -57,9 +58,7 @@
 				</form>
 			{:else}
 				<form method="POST" action="?/follow" use:enhance>
-					<button
-						type="submit"
-						class="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white dark:bg-zinc-100 dark:text-zinc-900"
+					<button type="submit" class="rounded-md bg-brand px-3 py-1.5 text-sm text-on-brand"
 						>Follow<span class="sr-only"> {data.profile.displayName}</span></button
 					>
 				</form>
@@ -83,6 +82,7 @@
 			{#each data.sales as sale (sale.id)}<li><SaleCard {...sale} /></li>{/each}
 		</ul>
 	{/if}
+	<ProfileFeedback {...data.feedback} />
 	{#if !data.follow.self}
 		<div class="mt-8">
 			<ReportButton

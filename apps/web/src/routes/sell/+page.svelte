@@ -13,10 +13,7 @@
 <section class="mx-auto max-w-3xl px-4 py-10">
 	<div class="flex items-center justify-between gap-4">
 		<h1 class="text-2xl font-bold tracking-tight">Your sales</h1>
-		<a
-			href="/sell/new"
-			class="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">New sale</a
-		>
+		<a href="/sell/new" class="rounded-md bg-brand px-4 py-2 text-on-brand">New sale</a>
 	</div>
 	<p class="mt-2 flex gap-4 text-sm">
 		<a href="/sell/exports" class="underline">Exports</a>

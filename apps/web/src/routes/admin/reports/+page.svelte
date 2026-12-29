@@ -63,10 +63,7 @@
 					<form method="POST" use:enhance class="mt-2 flex flex-wrap items-end gap-2">
 						<input type="hidden" name="reportId" value={report.id} />
 						<label class="flex flex-col">Note <input name="note" maxlength="2000" class={input} /></label>
-						<button
-							type="submit"
-							formaction="?/resolve"
-							class="rounded-md bg-zinc-900 px-3 py-1 text-white dark:bg-zinc-100 dark:text-zinc-900"
+						<button type="submit" formaction="?/resolve" class="rounded-md bg-brand px-3 py-1 text-on-brand"
 							>Resolve</button
 						>
 						<button type="submit" formaction="?/dismiss" class="rounded-md border border-zinc-400 px-3 py-1"
