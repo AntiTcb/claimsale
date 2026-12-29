@@ -10,7 +10,12 @@
 	const dates = useDates();
 	const running = $derived(data.jobs.some((j) => j.status === "running"));
 	const at = (ms: number | null) => (ms === null ? "" : dates(ms));
+	// Follows the menu instead of binding it: a bound menu goes back to its default on hydration,
+	// which drops a type picked while the page was still loading.
 	let kind = $state<ExportKind>("items");
+	const followKind = (select: HTMLSelectElement) => {
+		kind = select.value as ExportKind;
+	};
 	const xlsx = $derived(exportFormatAllowed(kind, "xlsx"));
 	const kindLabel = (job: { kind: ExportKind | "account" }) =>
 		job.kind === "account" ? "Account data" : EXPORT_KIND_LABELS[job.kind];
@@ -68,7 +73,13 @@
 			</div>
 			<div class="flex flex-col gap-1">
 				<label for="export-kind" class="text-sm font-medium">Export</label>
-				<select id="export-kind" name="kind" bind:value={kind} class={fieldClass}>
+				<select
+					id="export-kind"
+					name="kind"
+					{@attach followKind}
+					onchange={(event) => followKind(event.currentTarget)}
+					class={fieldClass}
+				>
 					{#each EXPORT_KINDS as option (option)}<option value={option}>{EXPORT_KIND_LABELS[option]}</option
 						>{/each}
 				</select>

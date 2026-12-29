@@ -212,8 +212,19 @@ test.describe("invoices", () => {
 		await expect(misty.page.getByTestId("tracking")).toContainText("1Z999AA10123456784");
 
 		// Orders export: built on the queue, downloadable for 24h, with no email in it.
-		await page.goto(`/sell/exports?sale=${saleId}`);
-		await page.getByLabel("Export", { exact: true }).selectOption("orders");
+		// The type is picked before the page's scripts load, and has to survive hydration.
+		const scripts = Promise.withResolvers<void>();
+		await page.route(/\/_app\/.*\.js/, async (route) => {
+			await scripts.promise;
+			await route.continue();
+		});
+		await page.goto(`/sell/exports?sale=${saleId}`, { waitUntil: "commit" });
+		const kind = page.getByLabel("Export", { exact: true });
+		await kind.selectOption("orders");
+		scripts.resolve();
+		// Idle means the scripts have loaded and the page has hydrated.
+		await page.waitForLoadState("networkidle");
+		await expect(kind).toHaveValue("orders");
 		await page.getByRole("button", { name: "Export", exact: true }).click();
 		await expect(page.getByText("Export requested.")).toBeVisible();
 		const download = page.getByRole("link", { name: /^Download/ }).first();
