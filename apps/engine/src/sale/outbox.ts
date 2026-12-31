@@ -99,6 +99,39 @@ function parseStatement(payload: string | null): { sql: string; params: unknown[
 const remove = (d1: D1Database, table: LocalTable, pk: string) =>
 	d1.prepare(`DELETE FROM ${q(table.name)} WHERE ${q(table.primaryKey)} = ?1`).bind(pk);
 
+/** Cloudflare refuses a queue message over 128 KB; this leaves room for its envelope. */
+const MESSAGE_BYTES = 100_000;
+
+/**
+ * Packs commands' events into queue messages, in order. A command's events stay together
+ * (the consumer reads some of them as a pair) unless they alone are too big for one message.
+ *
+ * @spec SM-9-outbox
+ */
+export function eventMessages(
+	commands: ReadonlyArray<ReadonlyArray<Record<string, unknown>>>,
+): Array<Array<Record<string, unknown>>> {
+	const encoder = new TextEncoder();
+	const messages: Array<Array<Record<string, unknown>>> = [];
+	let size = Infinity;
+	const add = (events: ReadonlyArray<Record<string, unknown>>, bytes: number) => {
+		if (size + bytes > MESSAGE_BYTES) {
+			messages.push([]);
+			size = 0;
+		}
+		messages.at(-1)!.push(...events);
+		size += bytes;
+	};
+	for (const events of commands) {
+		const sizes = events.map((e) => encoder.encode(JSON.stringify(e)).length + 1);
+		const total = sizes.reduce((sum, n) => sum + n, 0);
+		if (total <= MESSAGE_BYTES) {
+			if (total > 0) add(events, total);
+		} else events.forEach((e, i) => add([e], sizes[i]!));
+	}
+	return messages;
+}
+
 /**
  * One round: up to STATEMENT_LIMIT statements to D1, then the events, then the outbox
  * entries they covered are deleted. Returns whether entries remain. Throws when D1 or
@@ -119,7 +152,7 @@ export async function flushOutbox(deps: {
 		.toArray();
 	if (entries.length === 0) return false;
 	const statements: D1PreparedStatement[] = [];
-	const events: Array<Record<string, unknown>> = [];
+	const commands: Array<Array<Record<string, unknown>>> = [];
 	const seen = new Set<string>();
 	const auditIds: string[] = [];
 	let last = 0;
@@ -127,7 +160,7 @@ export async function flushOutbox(deps: {
 		if (statements.length >= STATEMENT_LIMIT) break;
 		last = entry.seq;
 		if (entry.kind === "events") {
-			events.push(...parseEvents(entry.payload));
+			commands.push(parseEvents(entry.payload));
 		} else if (entry.kind === "sql") {
 			const { sql: text, params } = parseStatement(entry.payload);
 			statements.push(d1.prepare(text).bind(...params.map(sqlValue)));
@@ -144,7 +177,7 @@ export async function flushOutbox(deps: {
 		}
 	}
 	if (statements.length > 0) await d1.batch(statements);
-	if (events.length > 0) await deps.send(events);
+	for (const events of eventMessages(commands)) await deps.send(events);
 	deps.storage.transactionSync(() => {
 		sql.exec("DELETE FROM _outbox WHERE seq <= ?1", last);
 		// Audit rows are D1's alone: once there, the local copy goes.

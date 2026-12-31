@@ -2,6 +2,7 @@
 	import { displayAttributes, formatCents, gameBySlug } from "@claimsale/core";
 	import { invalidateAll } from "$app/navigation";
 	import ItemGallery from "#lib/components/ItemGallery.svelte";
+	import ItemLabels from "#lib/components/ItemLabels.svelte";
 	import ItemQuestions from "#lib/components/ItemQuestions.svelte";
 	import LiveItemPanel from "#lib/components/LiveItemPanel.svelte";
 	import { describeItem } from "#lib/listing-input.ts";
@@ -42,6 +43,7 @@
 			<p class="mt-1 text-zinc-600 dark:text-zinc-300">
 				{describeItem(item.gameId, item.kind, item.condition)}
 			</p>
+			<div class="mt-2 empty:hidden"><ItemLabels labels={item.labels} /></div>
 			<p class="mt-4 text-3xl font-semibold">{formatCents(item.priceCents)}</p>
 			{#if item.quantity > 1}<p class="text-sm text-zinc-600 dark:text-zinc-400">
 					{item.quantity} available

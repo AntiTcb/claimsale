@@ -431,7 +431,8 @@ case open, the code does the following; change the spec and the code together.
   order is total. Entries the seller reordered come first, in the seller's order.
 - **After close,** pending offers on items with free units lapse after one decision
   window of the seller (24h for free sellers), as 4.5 says; backup offers on sold-out
-  items don't lapse until every unit is paid.
+  items don't lapse until every unit is paid. If a unit is freed after close, the offers
+  left on the item get the same window from then.
 - **A Pro seller's decision window** can be any positive duration; D25 sets no bounds.
 - **Re-attribution by the admin:** if the admin moves a rescind to buyer fault but its
   reason code has no buyer mark (a seller code), the buyer gets `violation`.
@@ -519,7 +520,7 @@ IDs stay in the table, marked ~~struck~~.
 | `SM-6-payment-deadline` | Due 48h after sending (Pro sellers can set 24h) → `overdue`; optional auto-rescind | 6 |
 | `SM-6-paid-flow` | buyer_paid → paid → shipped (tracking above the threshold) → completed | 6 |
 | `SM-6-autocomplete` | Auto-complete 14 days after shipping; feedback opens | 6 |
-| `SM-6-rescind-line` | Rescinding a line before payment recalculates the total; after payment it's marked refund owed | 6 |
+| `SM-6-rescind-line` | Rescinding a line before payment recalculates the total; after payment it's marked refund owed, and dropped if the seller then says the payment didn't arrive | 6 |
 | `SM-6-gmv` | `gmv_cents` is recorded when an invoice becomes `paid` | 6 |
 | `SM-7-single-alarm` | The DO keeps one alarm at the earliest due timer and processes everything due | 7 |
 | `SM-8-permissions` | Each action in the section 8 matrix is rejected for unauthorized actors | 8 |
@@ -638,8 +639,8 @@ IDs stay in the table, marked ~~struck~~.
 | `SHARE-private-title-only` | A sale's share card (`og:image`, `og:` and `twitter:` tags) shows what a signed-out visitor may see, whoever is viewing: a public or unlisted sale's title, seller, status, item count and first items with prices; a private sale's title, seller and status only; drafts and deleted sales have none (the image is a 404) | PLAN 3 (Visibility), TECH_STACK S13 |
 | `SHARE-cache-version` | Share images are cached in R2 per card version (the card's fields plus the design version); a change to anything on the card gives a new version and a new `og:image` URL, the same card always the same one, and a sale's older versions are deleted | TECH_STACK S13 |
 | `SM-9-local-store` | A sale's items, entries, invoices, rescinds and take-backs live in its SaleEngine's own SQLite; D1 is their read model (the web Worker's edits to items are copied in, and a claimed item keeps its price and quantity) | 9, D40 |
-| `SM-9-outbox` | Every committed write reaches D1 through the outbox in commit order, each changed row written once per flush; events are queued only after D1 has the rows; a failed flush keeps everything and is retried | 9 |
-| `SM-9-hydrate` | The first time an engine serves a sale it copies the sale's rows in from D1; `rehydrate` writes everything pending to D1, then copies the sale in again | 9 |
+| `SM-9-outbox` | Every committed write reaches D1 through the outbox in commit order, each changed row written once per flush; events are queued only after D1 has the rows, split over several messages when they are too big for one; a failed flush keeps everything and is retried | 9 |
+| `SM-9-hydrate` | The first time an engine serves a sale it copies the sale's rows in from D1; `rehydrate` writes everything pending to D1, then copies the sale in again; if D1 refuses, it fails and keeps the copy | 9 |
 | `SM-9-read-your-writes` | Claims, offers, withdrawals and counter answers return once the engine has them; every other command returns only after D1 has its writes | 9 |
 | `SM-9-buyer-cache` | The engine reads a buyer's standing (verified, account age, blocked, banned, Pro) from D1 at most every 30 s per sale, or again at once after a block, unblock, ban or Pro change; past 30 s an old copy that lets the buyer claim is served while one read runs in the background, one that refuses them never is | 9, D22 |
 | `SM-9-claim-access-cache` | The claim and entry-action endpoints check a public or unlisted sale against a copy at most 5 s old; private sales are read every time; the engine still refuses a sale that isn't live | 9, D5 |

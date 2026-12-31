@@ -17,6 +17,7 @@ import { run, runForRpc, runtimeCapabilities, type RpcResult } from "./runtime.t
 import { KeyedLocks } from "./sale/locks.ts";
 import { LOCAL_TABLES } from "@claimsale/db/local";
 import { LOCAL_META_TABLES } from "./sale/local-db.ts";
+import { eventMessages } from "./sale/outbox.ts";
 import { D1SaleStorage, LocalSaleStorage, type SaleStorage } from "./sale/storage.ts";
 import { loadTimers } from "./sale/timers.ts";
 import type { Work } from "./sale/store.ts";
@@ -423,13 +424,15 @@ export class SaleEngine extends DurableObject<EngineEnv> {
 			const traceparent = span
 				? formatTraceparent({ traceId: span.traceId, spanId: span.spanId, sampled: true })
 				: undefined;
-			yield* Effect.tryPromise(() =>
-				notifications.send({
-					kind: "sale_events",
-					sale_id: saleId,
-					events,
-					...(traceparent ? { traceparent } : {}),
-				}),
+			yield* Effect.forEach(eventMessages([events]), (part) =>
+				Effect.tryPromise(() =>
+					notifications.send({
+						kind: "sale_events",
+						sale_id: saleId,
+						events: part,
+						...(traceparent ? { traceparent } : {}),
+					}),
+				),
 			);
 		}).pipe(
 			Effect.tapCause((cause) => Effect.logWarning("sale events not queued", cause)),

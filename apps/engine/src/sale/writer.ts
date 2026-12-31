@@ -1560,11 +1560,13 @@ export class SaleWriter {
 	}
 
 	paymentNotReceived(input: { invoiceId: string; sellerId: string }): Promise<Outcome<InvoiceView>> {
-		return this.#invoiceCommand(input.invoiceId, false, async (_session, work, invoice) => {
-			const back = this.#applyInvoice(
+		return this.#invoiceCommand(input.invoiceId, true, async (_session, work, invoice) => {
+			const unpaid = this.#applyInvoice(
 				work,
 				corePaymentNotReceived(invoice, actorFor(work.sale, input.sellerId)),
 			);
+			if (!unpaid.ok) return unpaid;
+			const back = this.#dropLostLines(work, unpaid.value);
 			if (!back.ok) return back;
 			work.audit({
 				action: "invoice_not_received",
@@ -1839,6 +1841,28 @@ export class SaleWriter {
 		});
 	}
 
+	/**
+	 * Removes the lines of an unpaid invoice whose entry is no longer a win: a rescind while the
+	 * invoice was marked paid keeps its line.
+	 *
+	 * @spec SM-6-rescind-line
+	 */
+	#dropLostLines(work: Work, invoice: Invoice): Outcome<Invoice> {
+		const won = new Set(
+			[...work.items.values()].flatMap((slot) =>
+				slot.after.entries.filter((e) => e.status === "won").map((e) => e.id),
+			),
+		);
+		let current = invoice;
+		for (const line of invoice.lines) {
+			if (won.has(line.entryId)) continue;
+			const removed = this.#applyInvoice(work, removeLine(current, line.entryId, false));
+			if (!removed.ok) return removed;
+			current = removed.value;
+		}
+		return ok(current);
+	}
+
 	/** Rescinds every line of an overdue invoice for non-payment, passing each item on. */
 	async #rescindForNonpayment(
 		session: LockSession,
@@ -1848,7 +1872,10 @@ export class SaleWriter {
 		explanation: string,
 		now: Millis,
 	): Promise<Outcome<true>> {
-		for (const line of invoice.lines) {
+		// Invoices sent back to unpaid before #dropLostLines ran there can still hold lost lines.
+		const live = this.#dropLostLines(work, invoice);
+		if (!live.ok) return live;
+		for (const line of live.value.lines) {
 			const itemId = [...work.items].find(([, slot]) =>
 				slot.after.entries.some((e) => e.id === line.entryId),
 			)?.[0];

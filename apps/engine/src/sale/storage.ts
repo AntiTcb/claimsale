@@ -327,6 +327,8 @@ export class LocalSaleStorage implements SaleStorage {
 	 */
 	async rehydrate(saleId: string): Promise<void> {
 		await this.settle();
+		// Writes D1 hasn't accepted exist only here; dropping them would lose them.
+		if (this.pending() > 0) throw new Error("the sale's writes couldn't be flushed to D1");
 		this.ctx.storage.transactionSync(() => withoutCapture(this.#sql, () => clearLocal(this.#sql)));
 		this.#ready = undefined;
 		this.forget({ sale: true, allBuyers: true });

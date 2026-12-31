@@ -1,4 +1,10 @@
-import { isListed, shippingMenuFrom, type SaleAccess, type ShippingOption } from "@claimsale/core";
+import {
+	isListed,
+	listingLabels,
+	shippingMenuFrom,
+	type SaleAccess,
+	type ShippingOption,
+} from "@claimsale/core";
 import { error, type RequestEvent } from "@sveltejs/kit";
 import { readTerms, type SaleTerms } from "#lib/listing-input.ts";
 import { cookieSecret, db } from "./context.ts";
@@ -73,6 +79,8 @@ export function publicItem(item: ItemRow) {
 		kind: item.kind,
 		condition: item.condition,
 		attributes: item.attributes,
+		/** "Altered", "Repack, not factory sealed" (TCG-no-code-cards, D62). */
+		labels: listingLabels(item.kind, item.attributes),
 		state: item.state,
 		unitsWon: item.unitsWon,
 		/** Whether offers are on; never whether a hidden minimum exists (D27). */

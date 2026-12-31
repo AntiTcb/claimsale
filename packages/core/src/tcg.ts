@@ -87,7 +87,7 @@ export function listingPolicyViolations(listing: ListingText): PolicyViolation[]
 }
 
 /** Labels a listing must show (D62). */
-export function listingLabels(kind: ItemKind, attributes: Attributes): string[] {
+export function listingLabels(kind: ItemKind, attributes: Readonly<Record<string, unknown>>): string[] {
 	const labels: string[] = [];
 	if (kind === "single" && attributes["altered"] === true) labels.push("Altered");
 	if (kind === "sealed" && attributes["repack"] === true) labels.push(REPACK_LABEL);

@@ -3,6 +3,7 @@
 	import { describeItem } from "#lib/listing-input.ts";
 	import type { EntryAction, PendingRequest } from "#lib/live/state.ts";
 	import EntryControls from "./EntryControls.svelte";
+	import ItemLabels from "./ItemLabels.svelte";
 	import ItemPhoto from "./ItemPhoto.svelte";
 
 	/**
@@ -17,6 +18,8 @@
 		gameId: string;
 		kind: string;
 		condition: string | null;
+		/** Labels the listing must show, such as "Altered" (D62). */
+		labels: readonly string[];
 		photoUrl: string | null;
 		/** The cached state from the page load, until `live` says otherwise. */
 		state: ItemState;
@@ -47,6 +50,7 @@
 		gameId,
 		kind,
 		condition,
+		labels,
 		photoUrl,
 		state,
 		offersEnabled,
@@ -96,6 +100,7 @@
 	<div class="flex flex-1 flex-col gap-1 p-3">
 		<h3 class="font-medium leading-snug"><a {href} class="hover:underline">{title}</a></h3>
 		<p class="text-sm text-zinc-600 dark:text-zinc-400">{describeItem(gameId, kind, condition)}</p>
+		<ItemLabels {labels} />
 		<p class="mt-auto flex items-baseline justify-between pt-1">
 			<span class="text-lg font-semibold">{formatCents(priceCents)}</span>
 			{#if quantity > 1}<span class="text-sm text-zinc-600 dark:text-zinc-400"

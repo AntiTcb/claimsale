@@ -1,6 +1,6 @@
 import { saleAccess as decideAccess, type Millis, type SaleAccess, type SaleGate } from "@claimsale/core";
-import { eq, type Db } from "@claimsale/db";
-import { rateLimits } from "@claimsale/db/schema";
+import type { Db } from "@claimsale/db";
+import { consume } from "./rate-limit.ts";
 import { isAllowlisted } from "./sales.ts";
 
 /**
@@ -88,21 +88,12 @@ export async function allowUnlockAttempt(
 	client: string,
 	now: Millis,
 ): Promise<boolean> {
-	const key = `sale-unlock:${saleId}:${client}`;
-	const row = await db.select().from(rateLimits).where(eq(rateLimits.key, key)).get();
-	if (!row || now - row.lastRequest > UNLOCK_WINDOW) {
-		await db
-			.insert(rateLimits)
-			.values({ id: key, key, count: 1, lastRequest: now })
-			.onConflictDoUpdate({ target: rateLimits.key, set: { count: 1, lastRequest: now } });
-		return true;
-	}
-	if (row.count >= UNLOCK_ATTEMPTS) return false;
-	await db
-		.update(rateLimits)
-		.set({ count: row.count + 1 })
-		.where(eq(rateLimits.key, key));
-	return true;
+	return consume(
+		db,
+		`sale-unlock:${saleId}:${client}`,
+		{ windowMs: UNLOCK_WINDOW, max: UNLOCK_ATTEMPTS },
+		now,
+	);
 }
 
 // ---------------------------------------------------------------------------
