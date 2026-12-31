@@ -659,6 +659,7 @@ export function withdraw(item: Item, actor: Actor, entryId: string, now: Millis)
  *
  * @spec SM-4.3-promote-auto — the best backup at or above asking wins.
  * @spec SM-4.3-promote-below-asking — below asking, the decision window restarts (D45).
+ * @spec SM-4.5-close-offers-lapse — a unit freed after close gives the offers left on it their window too.
  */
 export function promote(item: Item, context: ItemContext, now: Millis): ItemTransition {
 	if (item.withdrawn) return { item, events: [] };
@@ -681,7 +682,9 @@ export function promote(item: Item, context: ItemContext, now: Millis): ItemTran
 		);
 		break;
 	}
-	return { item: next, events };
+	if (context.saleStatus !== "closed") return { item: next, events };
+	const closed = closeItem(next, context, now);
+	return { item: closed.item, events: [...events, ...closed.events] };
 }
 
 /** Ends every pending entry and marks the item withdrawn. Winners stay won (they're binding). */

@@ -19,6 +19,7 @@ import {
 	stubFor,
 	uid,
 	value,
+	writeBehindEngine,
 	type SaleSetup,
 } from "./sale-fixtures.ts";
 
@@ -55,6 +56,56 @@ async function closedSaleWithWinner(
 }
 
 const ids = (sale: SaleSetup, invoiceId: string) => ({ saleId: sale.saleId, invoiceId });
+
+/** Two wins on one invoice, marked paid; one is rescinded, then the seller says no money came. */
+async function notReceivedAfterRescind(terms: Record<string, unknown>) {
+	const sale = await makeSale({
+		items: [{ priceCents: 1500 }, { priceCents: 700 }],
+		shipping: SHIPPING,
+		terms,
+		closesAt: Date.now() + 10 * DAY,
+	});
+	const [buyer, backup] = [await addUser(), await addUser()];
+	await addAddress(buyer);
+	const lost = entryOf(await claim(sale, buyer));
+	const kept = entryOf(await claim(sale, buyer, sale.itemIds[1]));
+	const next = entryOf(await claim(sale, backup, sale.itemIds[1]));
+	value(await engine.closeSale({ saleId: sale.saleId, sellerId: sale.sellerId }));
+	const invoiceId = (await invoicesOf(sale.saleId))[0]!["id"] as string;
+	const seller = { ...ids(sale, invoiceId), sellerId: sale.sellerId };
+	const sentAt = Date.now();
+	await setClock(sale.saleId, sentAt);
+	value(await engine.sendInvoice(seller));
+	value(
+		await engine.markInvoicePaid({
+			...ids(sale, invoiceId),
+			buyerId: buyer,
+			addressId: addressOf(buyer),
+			shippingOptionId: "ground",
+			paymentRef: null,
+		}),
+	);
+	value(
+		await engine.sellerRescind({
+			saleId: sale.saleId,
+			itemId: sale.itemIds[0]!,
+			entryId: lost.id,
+			sellerId: sale.sellerId,
+			reasonCode: "seller_item_unavailable",
+			explanation: "The card was damaged while packing it",
+			passToNext: false,
+			confirmed: true,
+		}),
+	);
+	const back = value(await engine.invoiceNotReceived(seller));
+	expect(back.status).toBe("sent");
+	expect(back.lines.map((l) => l.entryId)).toEqual([kept.id]);
+	await setClock(sale.saleId, sentAt + 48 * HOUR);
+	await runDurableObjectAlarm(stubFor(sale.saleId));
+	const statusOfEntry = async (id: string) =>
+		(await entriesOf(sale.itemIds[1]!)).find((r) => r["id"] === id)?.["status"];
+	return { sale, seller, invoiceId, kept, next, statusOfEntry };
+}
 
 describe("invoices", () => {
 	it("are sent only after the sale closes [SM-6-send-after-close]", async () => {
@@ -217,6 +268,34 @@ describe("invoices", () => {
 		expect(rejection(await engine.confirmInvoicePaid({ ...ids(sale, invoiceId), sellerId: buyer }))).toBe(
 			"not_allowed",
 		);
+	});
+
+	it("a line rescinded while marked paid is dropped when the payment didn't arrive, so auto-rescind still runs [SM-6-rescind-line] [SM-6-payment-deadline]", async () => {
+		const { sale, invoiceId, kept, next, statusOfEntry } = await notReceivedAfterRescind({
+			autoRescindOverdue: true,
+		});
+		expect((await invoicesOf(sale.saleId)).find((i) => i["id"] === invoiceId)).toMatchObject({
+			status: "cancelled",
+			lines: [],
+		});
+		expect(await statusOfEntry(kept.id)).toBe("rescinded");
+		expect(await statusOfEntry(next.id)).toBe("won");
+	});
+
+	it("one-click rescind works after such a payment, and on an invoice that still holds the lost line [SM-6-overdue-rescind] [SM-6-rescind-line]", async () => {
+		const { sale, seller, invoiceId, kept, next, statusOfEntry } = await notReceivedAfterRescind({});
+		// As left by the version that kept the line.
+		const lost = (await entriesOf(sale.itemIds[0]!))[0]!["id"];
+		await writeBehindEngine(
+			sale.saleId,
+			"INSERT INTO invoice_lines (id, invoice_id, entry_id, description, amount_cents, refund_owed, created_at) VALUES (?1, ?2, ?3, 'Card', 1500, 1, 1)",
+			uid("line"),
+			invoiceId,
+			lost,
+		);
+		expect(value(await engine.rescindOverdueInvoice(seller)).status).toBe("cancelled");
+		expect(await statusOfEntry(kept.id)).toBe("rescinded");
+		expect(await statusOfEntry(next.id)).toBe("won");
 	});
 
 	it("auto-completes 14 days after shipping through the alarm [SM-6-autocomplete]", async () => {

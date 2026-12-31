@@ -73,6 +73,7 @@ const card = {
 	gameId: "pokemon",
 	kind: "single",
 	condition: null,
+	labels: [],
 	photoUrl: null,
 	state: "available" as const,
 	offersEnabled: true,
@@ -100,6 +101,11 @@ describe("LiveItemCard", () => {
 		await expect.element(page.getByTestId("my-position")).toHaveTextContent("Backup #2");
 		// One pending entry per item (SM-4.1-one-open-entry): the buttons wait.
 		await expect.element(page.getByRole("button", { name: "Claim as backup Charizard" })).toBeDisabled();
+	});
+
+	it("[TCG-no-code-cards] shows the labels the listing must carry, next to the claim button", async () => {
+		await render(LiveItemCard, { ...card, labels: ["Altered"], mode: "enter", live: live() });
+		await expect.element(page.getByText("Altered", { exact: true })).toBeVisible();
 	});
 
 	it("offers claim and offer buttons while live, a countdown before, and a sign-in link to visitors", async () => {

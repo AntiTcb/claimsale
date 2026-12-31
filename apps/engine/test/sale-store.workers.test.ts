@@ -234,6 +234,38 @@ describe("after a D1 restore", () => {
 	});
 });
 
+describe("a reload while D1 refuses writes", () => {
+	it("[SM-9-hydrate] keeps the claims D1 doesn't have yet, instead of dropping them", async () => {
+		const sale = await makeSale({ items: [{}, {}] });
+		const buyer = await addUser();
+		value(await claim(sale, buyer, sale.itemIds[1]));
+		await settle(sale.saleId);
+		const real = db.batch.bind(db);
+		let down = true;
+		const spy = await runInDurableObject(stubFor(sale.saleId), (instance) => {
+			const d1 = (instance as unknown as { env: { DB: D1Database } }).env.DB;
+			return vi.spyOn(d1, "batch").mockImplementation(async (statements: D1PreparedStatement[]) => {
+				if (down) throw new Error("D1 DB is overloaded");
+				return real(statements);
+			});
+		});
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const won = entryOf(await claim(sale, buyer));
+			expect(won.status).toBe("won");
+			expect((await stubFor(sale.saleId).rehydrate(sale.saleId)).ok).toBe(false);
+			down = false;
+			expect((await stubFor(sale.saleId).rehydrate(sale.saleId)).ok).toBe(true);
+			expect(await db.prepare("SELECT status FROM entries WHERE id = ?1").bind(won.id).first()).toEqual({
+				status: "won",
+			});
+		} finally {
+			spy.mockRestore();
+			errors.mockRestore();
+		}
+	});
+});
+
 /** A D1 stand-in that records what a flush sends, and can refuse a batch. */
 function recordingD1(options: { failFirst?: boolean } = {}) {
 	const batches: Array<Array<{ sql: string; params: unknown[] }>> = [];
@@ -267,6 +299,14 @@ async function scratch(run: (sql: SqlStorage, storage: DurableObjectStorage) => 
 		await run(sql, state.storage);
 	});
 }
+
+/** One command's events, sized by `count`. */
+const command = (name: string, count: number) =>
+	Array.from({ length: count }, (_, i) => ({
+		type: "entry_ended",
+		entryId: `${name}${i}`,
+		pad: "é".repeat(50),
+	}));
 
 describe("the outbox", () => {
 	it("[SM-9-outbox] writes each changed row once, in commit order, then sends the events", async () => {
@@ -309,6 +349,25 @@ describe("the outbox", () => {
 			expect(await flushOutbox({ sql, storage, d1, send })).toBe(false);
 			expect(batches).toHaveLength(1);
 			expect(sent).toEqual([[{ type: "entry_won" }]]);
+			expect(pendingOutbox(sql)).toBe(0);
+		});
+	});
+
+	it("[SM-9-outbox] events too big for one queue message go out in several, in order, a command's together", async () => {
+		await scratch(async (sql, storage) => {
+			const [close, small, last] = [command("a", 2000), command("b", 400), command("c", 400)];
+			for (const events of [close, small, last])
+				sql.exec("INSERT INTO _outbox (kind, payload) VALUES ('events', ?1)", JSON.stringify(events));
+			const sent: unknown[][] = [];
+			// The real queue, so its own size limit applies.
+			const send = async (events: ReadonlyArray<Record<string, unknown>>) => {
+				await env.NOTIFICATIONS.send({ kind: "sale_events", sale_id: "missing", events });
+				sent.push([...events]);
+			};
+			expect(await flushOutbox({ sql, storage, d1: recordingD1().d1, send })).toBe(false);
+			expect(sent.length).toBeGreaterThan(1);
+			expect(sent.flat()).toEqual([...close, ...small, ...last]);
+			expect(sent.at(-1)).toEqual(last);
 			expect(pendingOutbox(sql)).toBe(0);
 		});
 	});

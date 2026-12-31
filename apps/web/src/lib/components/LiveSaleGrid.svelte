@@ -230,6 +230,7 @@
 					gameId={item.gameId}
 					kind={item.kind}
 					condition={item.condition}
+					labels={item.labels}
 					photoUrl={item.photoUrl}
 					state={item.state}
 					offersEnabled={item.offersEnabled}

@@ -147,6 +147,8 @@ export interface GridItem extends FilterableItem {
 	readonly quantity: number;
 	readonly kind: string;
 	readonly condition: string | null;
+	/** Labels the listing must show (D62). */
+	readonly labels: readonly string[];
 	readonly photoUrl: string | null;
 	readonly offersEnabled: boolean;
 }

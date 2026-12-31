@@ -654,6 +654,20 @@ describe("after the sale closes", () => {
 		expect(statusOf(next, "o1")).toBe("open");
 	});
 
+	it("[SM-4.5-close-offers-lapse] a unit freed after close gives a backup offer below asking its window", () => {
+		const item = placeAll(makeItem(), [
+			["b1", claim("c1")],
+			["b2", offer("o1", 3000)],
+		]);
+		const { item: freed } = expectOk(sellerRescind(item, closed, seller(), rescindCommand("c1", true), T0));
+		expect(freed.offersLapseAt).toBe(T0 + 24 * HOUR);
+		const { item: lapsed } = expectOk(lapseOffersAfterClose(freed, T0 + 24 * HOUR));
+		expect(statusOf(lapsed, "o1")).toBe("lost");
+		// While the sale is live, offers wait for the close.
+		const live = expectOk(sellerRescind(item, ctx, seller(), rescindCommand("c1", true), T0)).item;
+		expect(live.offersLapseAt).toBeNull();
+	});
+
 	it("[SM-4.5-close-unsold] an item with no entries is unsold once the sale closes", () => {
 		expect(deriveItemState(makeItem(), "live")).toBe("available");
 		expect(closeItem(makeItem(), closed, T0).events).toEqual([]);

@@ -50,6 +50,13 @@ describe("private sale access", () => {
 		await addUser(db, "unverified", { email: "unverified@example.test", emailVerified: false });
 	});
 
+	it("counts guesses sent at the same time", async () => {
+		const tries = await Promise.all(
+			Array.from({ length: 50 }, () => allowUnlockAttempt(db, "s1", "1.2.3.4", 1000)),
+		);
+		expect(tries.filter(Boolean)).toHaveLength(UNLOCK_ATTEMPTS);
+	});
+
 	it("limits password guesses per sale and client, per window", async () => {
 		for (let i = 0; i < UNLOCK_ATTEMPTS; i++)
 			expect(await allowUnlockAttempt(db, "s1", "1.2.3.4", 1000 + i)).toBe(true);
