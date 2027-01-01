@@ -252,8 +252,8 @@ catalogs:
       specifier: 5.7.1
       version: 5.7.1
     read-excel-file:
-      specifier: 9.3.17
-      version: 9.3.17
+      specifier: 9.3.33
+      version: 9.3.33
     stripe:
       specifier: 23.0.0
       version: 23.0.0
@@ -413,7 +413,7 @@ importers:
         version: 5.7.1
       read-excel-file:
         specifier: 'catalog:'
-        version: 9.3.17
+        version: 9.3.33
       stripe:
         specifier: 'catalog:'
         version: 23.0.0(@types/node@26.6.4)
@@ -2874,6 +2874,9 @@ packages:
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
 
@@ -3252,8 +3255,8 @@ packages:
   pure-rand@8.4.2:
     resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
 
-  read-excel-file@9.3.17:
-    resolution: {integrity: sha512-szsrzmxWxNZ1OuXKGBVHbNMmNfTkRmNJZRuBRAQxMh9eTLnhSNXqM6JVUds9in59dMgujBe2gT0kMVb0T8NlSQ==}
+  read-excel-file@9.3.33:
+    resolution: {integrity: sha512-O49u8LG5a/q0J4m1s5uzKG42m4cbWlBhMwtnO2E6KxdVsB3fZPNZ22KnAlV0bWOjk/mGo6SsgwbdRPYRBwTQog==}
     engines: {node: '>=18'}
 
   readdirp@4.1.2:
@@ -3285,8 +3288,8 @@ packages:
     resolution: {integrity: sha512-utINfLxrYrmSnLvxFT4ZwgwWa8KOjrz7ans32V5wItgHVmzESl/9i33nE38uG0miycab8hUqQtDlOpqrIpB/iw==}
     engines: {node: '>=16'}
 
-  saxen@11.2.0:
-    resolution: {integrity: sha512-2bG564AAJcm/3vyZC0Uhs/mACrH+4AHMaKHKAB2M5xMqomUZa27FQ7MYaQGFKVcJk/MVzSEQ34A8QZWW+eiWEw==}
+  saxen@12.1.0:
+    resolution: {integrity: sha512-qyi+ljLwiapQQ7oECy2z8s1d+WIdfJI36BqwtQm2COwNShJxbKPro4vDgjkEiEQ4aNoxN5LFUoptSJJD9d/img==}
     engines: {node: '>= 20.12'}
 
   semver@7.8.5:
@@ -5334,6 +5337,8 @@ snapshots:
 
   fflate@0.8.3: {}
 
+  fflate@0.8.4: {}
+
   flatted@3.4.4: {}
 
   fsevents@2.3.3:
@@ -5677,10 +5682,10 @@ snapshots:
 
   pure-rand@8.4.2: {}
 
-  read-excel-file@9.3.17:
+  read-excel-file@9.3.33:
     dependencies:
-      fflate: 0.8.3
-      saxen: 11.2.0
+      fflate: 0.8.4
+      saxen: 12.1.0
       unzipper-esm: 0.13.3
       worker-f: 0.1.24
 
@@ -5735,7 +5740,7 @@ snapshots:
       postcss-value-parser: 4.2.0
       yoga-layout: 3.2.1
 
-  saxen@11.2.0: {}
+  saxen@12.1.0: {}
 
   semver@7.8.5: {}
 
