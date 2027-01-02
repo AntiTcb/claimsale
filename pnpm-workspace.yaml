@@ -26,9 +26,9 @@ catalog:
   wrangler: 4.160.0
   "@cloudflare/workers-types": 5.20261005.1
   # Effect (always updated together)
-  effect: 4.0.1
+  effect: 4.2.3
   "@effect/vitest": 4.0.1
-  "@effect/language-service": 0.87.3
+  "@effect/language-service": 0.87.5
   # Auth
   better-auth: 1.7.20
   # Data
