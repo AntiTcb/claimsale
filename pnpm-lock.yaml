@@ -228,8 +228,8 @@ catalogs:
       specifier: 0.45.3
       version: 0.45.3
     effect:
-      specifier: 4.0.1
-      version: 4.0.1
+      specifier: 4.2.3
+      version: 4.2.3
     fast-check:
       specifier: 4.10.2
       version: 4.10.2
@@ -361,7 +361,7 @@ importers:
         version: 1.5.0
       effect:
         specifier: 'catalog:'
-        version: 4.0.1
+        version: 4.2.3
       fflate:
         specifier: 'catalog:'
         version: 0.8.3
@@ -404,7 +404,7 @@ importers:
         version: 1.7.20(@sveltejs/kit@3.0.0(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.1)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.3(@cloudflare/workers-types@5.20261005.1)(kysely@0.29.8))(svelte@5.57.1)(vitest@5.0.3)
       effect:
         specifier: 'catalog:'
-        version: 4.0.1
+        version: 4.2.3
       fflate:
         specifier: 'catalog:'
         version: 0.8.3
@@ -429,7 +429,7 @@ importers:
         version: link:../engine
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.0.1(effect@4.0.1)(vitest@5.0.3)
+        version: 4.0.1(effect@4.2.3)(vitest@5.0.3)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.63.0
@@ -483,7 +483,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.0.1
+        version: 4.2.3
     devDependencies:
       fast-check:
         specifier: 'catalog:'
@@ -556,11 +556,11 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.0.1
+        version: 4.2.3
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.0.1(effect@4.0.1)(vitest@5.0.3)
+        version: 4.0.1(effect@4.2.3)(vitest@5.0.3)
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
@@ -2778,8 +2778,8 @@ packages:
       sqlite3:
         optional: true
 
-  effect@4.0.1:
-    resolution: {integrity: sha512-b1VlQG9g8fwxE5QnIZuPoOP/0MsqHJSRKxUijjoM80E5q95FXrX5yWtY5XI8G+GJsBQAVSDbLS458z9a++uVvw==}
+  effect@4.2.3:
+    resolution: {integrity: sha512-2PnV/2Esh4NoB315HaDO9XCQDoSOkIXjfcUXbdLfM+or8GG0qfKZD34Kk15t10nbotUvYfj1dbz2RgvWFs/XiA==}
 
   emoji-regex-xs@2.0.1:
     resolution: {integrity: sha512-1QFuh8l7LqUcKe24LsPUNzjrzJQ7pgRwp1QMcZ5MX6mFplk2zQ08NVCM84++1cveaUUYtcCYHmeFEuNg16sU4g==}
@@ -3915,9 +3915,9 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@effect/vitest@4.0.1(effect@4.0.1)(vitest@5.0.3)':
+  '@effect/vitest@4.0.1(effect@4.2.3)(vitest@5.0.3)':
     dependencies:
-      effect: 4.0.1
+      effect: 4.2.3
       vitest: 5.0.3(@types/node@26.6.4)(@vitest/browser-playwright@5.0.3)(@vitest/coverage-v8@5.0.3)(@vitest/ui@5.0.3)(msw@3.0.2(@types/node@26.6.4)(supports-color@10.2.2)(typescript@6.0.3)(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))(vite@8.3.2(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
   '@emnapi/runtime@1.11.3':
@@ -5167,7 +5167,7 @@ snapshots:
       '@cloudflare/workers-types': 5.20261005.1
       kysely: 0.29.8
 
-  effect@4.0.1: {}
+  effect@4.2.3: {}
 
   emoji-regex-xs@2.0.1: {}
 
