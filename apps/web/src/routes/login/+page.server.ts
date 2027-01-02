@@ -1,4 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { postAuth } from "#lib/server/auth-post.ts";
 import { auth, db, discordConfigured, stagingOwner } from "#lib/server/context.ts";
 import { forwardCookies } from "#lib/server/cookies.ts";
 import { authErrorMessage, field } from "#lib/server/forms.ts";
@@ -22,12 +23,11 @@ export const actions: Actions = {
 			const instance = auth(url.origin);
 			// Staging only: puts the owner's account back before signing in (S44).
 			await ensureStagingOwner(db(), stagingOwner(), { email, password }, (await instance.$context).password);
-			const result = await instance.api.signInEmail({
-				body: { email, password },
-				headers: request.headers,
-				returnHeaders: true,
+			const { headers } = await postAuth(instance, request, url.origin, "/sign-in/email", {
+				email,
+				password,
 			});
-			forwardCookies(result.headers, cookies);
+			forwardCookies(headers, cookies);
 		} catch (error) {
 			return fail(400, { action: "password" as const, email, message: authErrorMessage(error) });
 		}
@@ -39,9 +39,10 @@ export const actions: Actions = {
 		const email = field(data, "email").trim();
 		const next = safeRedirect(field(data, "next"));
 		try {
-			await auth(url.origin).api.signInMagicLink({
-				body: { email, callbackURL: next, newUserCallbackURL: "/onboarding" },
-				headers: request.headers,
+			await postAuth(auth(url.origin), request, url.origin, "/sign-in/magic-link", {
+				email,
+				callbackURL: next,
+				newUserCallbackURL: "/onboarding",
 			});
 		} catch (error) {
 			return fail(400, { action: "magic" as const, email, message: authErrorMessage(error) });

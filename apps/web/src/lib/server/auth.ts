@@ -28,7 +28,7 @@ export interface AuthDeps {
 	readonly captcha?: { readonly secretKey: string; readonly siteVerifyUrl?: string } | undefined;
 	/**
 	 * Throwaway data (local, tests, isolated PR pairs): E2E signs up many accounts from
-	 * one address, so the per-address sign-up limit is raised there. Never on shared data.
+	 * one address, so the per-address limits are raised there. Never on shared data.
 	 */
 	readonly throwawayData?: boolean;
 }
@@ -61,6 +61,7 @@ const text = { type: "string", required: false, input: false } as const;
 const date = { type: "date", required: false, input: false } as const;
 
 export function createAuth(deps: AuthDeps) {
+	const perMinute = (max: number) => ({ window: 60, max: deps.throwawayData ? 200 : max });
 	const send = (mail: Parameters<Mailer["send"]>[0]) => deps.mailer.send(mail);
 	return betterAuth({
 		appName: "ClaimSale",
@@ -101,7 +102,13 @@ export function createAuth(deps: AuthDeps) {
 			cookieCache: { enabled: true, maxAge: SESSION_CACHE_SECONDS },
 		},
 		account: {
-			accountLinking: { enabled: true, trustedProviders: ["discord"] },
+			/**
+			 * No `trustedProviders`: a trusted provider may link by an address it never verified,
+			 * which would let anyone sign in as the account with that address.
+			 *
+			 * @spec AUTH-discord-link-verified
+			 */
+			accountLinking: { enabled: true },
 		},
 		databaseHooks: {
 			session: {
@@ -162,11 +169,11 @@ export function createAuth(deps: AuthDeps) {
 			window: 60,
 			max: 100,
 			customRules: {
-				"/sign-in/email": { window: 60, max: 5 },
-				"/sign-up/email": { window: 60, max: deps.throwawayData ? 200 : 5 },
-				"/sign-in/magic-link": { window: 60, max: 3 },
-				"/request-password-reset": { window: 60, max: 3 },
-				"/send-verification-email": { window: 60, max: 3 },
+				"/sign-in/email": perMinute(5),
+				"/sign-up/email": perMinute(5),
+				"/sign-in/magic-link": perMinute(3),
+				"/request-password-reset": perMinute(3),
+				"/send-verification-email": perMinute(3),
 			},
 		},
 		advanced: {

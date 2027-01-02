@@ -1,11 +1,10 @@
 import type { Auth } from "./auth.ts";
-import { authCodeMessage } from "./forms.ts";
+import { postAuth } from "./auth-post.ts";
+import { authCodeMessage, authErrorMessage, isApiError } from "./forms.ts";
 
 /**
- * Email sign-up from the form action. Better Auth's captcha plugin (and its rate
- * limiter) run in the router, not in `auth.api.*`, so the form posts to
- * `/sign-up/email` through `auth.handler` with the widget's token in
- * `x-captcha-response`. The API endpoint and the form share one check.
+ * Email sign-up from the form action, through the router (see `postAuth`) with the widget's
+ * token in `x-captcha-response`. The API endpoint and the form share one check.
  *
  * @spec AUTH-signup-captcha — sign-up through the form needs a passing Turnstile check.
  */
@@ -25,9 +24,6 @@ function prop(value: unknown, key: string): unknown {
 	return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 }
 
-/** Request headers worth passing on: the client address (rate limits, Turnstile) and agent. */
-const FORWARDED = ["cf-connecting-ip", "user-agent", "accept-language"];
-
 export async function signUpWithCaptcha(
 	auth: Pick<Auth, "handler">,
 	request: Request,
@@ -35,22 +31,20 @@ export async function signUpWithCaptcha(
 	input: SignUpInput,
 	captchaToken: string,
 ): Promise<SignUpResult> {
-	const headers = new Headers({ "content-type": "application/json", origin });
-	for (const name of FORWARDED) {
-		const value = request.headers.get(name);
-		if (value) headers.set(name, value);
+	try {
+		const { headers, body } = await postAuth(
+			auth,
+			request,
+			origin,
+			"/sign-up/email",
+			input,
+			captchaToken ? { "x-captcha-response": captchaToken } : {},
+		);
+		const userId = prop(body["user"], "id");
+		if (typeof userId !== "string") return { ok: false, message: authCodeMessage(500, undefined) };
+		return { ok: true, userId, headers };
+	} catch (error) {
+		if (isApiError(error)) return { ok: false, message: authErrorMessage(error) };
+		throw error;
 	}
-	if (captchaToken) headers.set("x-captcha-response", captchaToken);
-	const response = await auth.handler(
-		new Request(`${origin}/api/auth/sign-up/email`, {
-			method: "POST",
-			headers,
-			body: JSON.stringify(input),
-		}),
-	);
-	const body: unknown = await response.json().catch(() => undefined);
-	if (!response.ok) return { ok: false, message: authCodeMessage(response.status, prop(body, "code")) };
-	const userId = prop(prop(body, "user"), "id");
-	if (typeof userId !== "string") return { ok: false, message: authCodeMessage(500, undefined) };
-	return { ok: true, userId, headers: response.headers };
 }
