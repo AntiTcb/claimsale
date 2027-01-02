@@ -1,6 +1,7 @@
 import { validateDisplayName, validateFacebookUrl, validateHandle } from "@claimsale/core";
 import { fail, redirect } from "@sveltejs/kit";
 import { defaultMarketPercent, setDefaultMarketPercent } from "#lib/server/catalog.ts";
+import { postAuth } from "#lib/server/auth-post.ts";
 import { dropSessionCache } from "#lib/server/auth.ts";
 import { auth, billing, db } from "#lib/server/context.ts";
 import { type FormErrors, authErrorMessage, field, fieldError } from "#lib/server/forms.ts";
@@ -83,9 +84,9 @@ export const actions: Actions = {
 	verify: async ({ request, locals, url }) => {
 		if (!locals.user) redirect(303, "/login");
 		try {
-			await auth(url.origin).api.sendVerificationEmail({
-				body: { email: locals.user.email, callbackURL: "/me/settings?verified=1" },
-				headers: request.headers,
+			await postAuth(auth(url.origin), request, url.origin, "/send-verification-email", {
+				email: locals.user.email,
+				callbackURL: "/me/settings?verified=1",
 			});
 		} catch (error) {
 			return fail(400, { action: "verify" as const, message: authErrorMessage(error) });
